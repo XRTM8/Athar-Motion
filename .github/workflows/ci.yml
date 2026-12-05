@@ -22,8 +22,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests and lint
-        run: chmod +x gradlew && ./gradlew testGithubDebugUnitTest lintGithubDebug --no-daemon
+      - name: Guard permanent applicationId and certificate
+        run: |
+          grep -q 'applicationId = "com.xrtm8.upscale"' app/build.gradle.kts
+          grep -q '39b2da1a2249a87b340b0c94b1d9098829f6f263bb9636f9743cb2c73aa56925' app/src/main/java/com/xrtm8/atharmotion/engine/AppUpdater.kt
+      - name: Unit tests, androidTest compile, and lint
+        run: chmod +x gradlew && ./gradlew testGithubDebugUnitTest compileGithubDebugAndroidTestKotlin lintGithubDebug --no-daemon
       - name: Build arm64-v8a and universal APKs
         run: ./gradlew assembleGithubRelease --no-daemon
       - uses: actions/upload-artifact@v4
@@ -34,3 +38,22 @@ jobs:
             app/build/outputs/apk/github/release/app-github-universal-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14
+
+  instrumented-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run androidTest on Android 14 Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: chmod +x gradlew && ./gradlew connectedGithubDebugAndroidTest --no-daemon

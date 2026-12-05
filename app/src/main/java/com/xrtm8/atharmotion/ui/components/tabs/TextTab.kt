@@ -1,0 +1,309 @@
+package com.xrtm8.atharmotion.ui.components.tabs
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.xrtm8.atharmotion.engine.VideoFontManager
+import com.xrtm8.atharmotion.model.ExportOptions
+import com.xrtm8.atharmotion.model.VideoMetadata
+import com.xrtm8.atharmotion.model.VideoTextLayer
+import com.xrtm8.atharmotion.ui.StudioStrings
+import com.xrtm8.atharmotion.ui.components.ChoiceChip
+import com.xrtm8.atharmotion.ui.components.StudioSlider
+import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
+import com.xrtm8.atharmotion.ui.theme.StudioColors
+import java.util.UUID
+
+@Composable
+internal fun TextLayersDrawerContent(
+    options: ExportOptions,
+    source: VideoMetadata?,
+    selectedTextLayerId: String?,
+    strings: StudioStrings,
+    onSelectTextLayer: (String?) -> Unit,
+    onImportFont: () -> Unit,
+    onUpdateOptions: ((ExportOptions) -> ExportOptions) -> Unit,
+) {
+    val context = LocalContext.current
+    val palette = LocalStudioPalette.current
+    val layers = options.textLayers
+    val activeLayer = layers.firstOrNull { it.id == selectedTextLayerId } ?: layers.firstOrNull()
+    val fonts = remember(layers.size, activeLayer?.fontKey) {
+        VideoFontManager.listAvailableFonts(context)
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (strings.isArabic) "طبقات النص" else "Text Layers",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textSecondary,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.elevated)
+                    .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
+                    .clickable(onClick = onImportFont)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            ) {
+                Icon(Icons.Rounded.FontDownload, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(14.dp))
+                Text(
+                    text = if (strings.isArabic) "استيراد خط" else "Font",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textPrimary,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.accentFill)
+                    .clickable {
+                        val created = VideoTextLayer(
+                            text = if (strings.isArabic) "اكتب نصك هنا" else "Your text here",
+                        )
+                        onUpdateOptions { it.copy(textLayers = it.textLayers + created) }
+                        onSelectTextLayer(created.id)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = StudioColors.PureWhite, modifier = Modifier.size(14.dp))
+                Text(
+                    text = if (strings.isArabic) "إضافة نص" else "Add Text",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = StudioColors.PureWhite,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+
+    if (layers.isEmpty()) {
+        Text(
+            text = if (strings.isArabic) {
+                "أضف نصاً عربياً أو إنجليزياً فوق الفيديو، واسحبه للمكان المطلوب مع خطوط المحاذاة."
+            } else {
+                "Add text overlays above your video and drag them into position with snap guides."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textMuted,
+        )
+        return
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        layers.forEach { layer ->
+            val selected = layer.id == activeLayer?.id
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) palette.accentSoft else palette.elevated)
+                    .border(if (selected) 1.dp else 0.5.dp, if (selected) palette.accentFill else palette.border, RoundedCornerShape(10.dp))
+                    .clickable { onSelectTextLayer(layer.id) }
+                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Text(
+                    text = layer.text.lineSequence().firstOrNull().orEmpty().take(14).ifBlank { "Text" },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) palette.accentInk else palette.textPrimary,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                )
+                IconButton(
+                    onClick = {
+                        onUpdateOptions { opts ->
+                            opts.copy(textLayers = opts.textLayers.filterNot { it.id == layer.id })
+                        }
+                        if (selected) onSelectTextLayer(null)
+                    },
+                    modifier = Modifier.size(22.dp),
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = strings.close, tint = palette.textSecondary, modifier = Modifier.size(13.dp))
+                }
+            }
+        }
+    }
+
+    val current = activeLayer ?: return
+    fun updateActive(transform: (VideoTextLayer) -> VideoTextLayer) {
+        onUpdateOptions { opts ->
+            opts.copy(textLayers = opts.textLayers.map { if (it.id == current.id) transform(it) else it })
+        }
+    }
+
+    OutlinedTextField(
+        value = current.text,
+        onValueChange = { next -> updateActive { it.copy(text = next.take(160)) } },
+        label = { Text(if (strings.isArabic) "محتوى النص" else "Text Content", style = MaterialTheme.typography.labelSmall) },
+        maxLines = 3,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        fonts.forEach { font ->
+            ChoiceChip(
+                label = font.displayName,
+                selected = current.fontKey == font.key,
+                onClick = { updateActive { it.copy(fontKey = font.key) } },
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val swatches = listOf(
+            0xFFFFFFFF.toInt(),
+            0xFF111114.toInt(),
+            0xFFF5C542.toInt(),
+            0xFFE02447.toInt(),
+            0xFF4CC9F0.toInt(),
+            0xFF52D18C.toInt(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            swatches.forEach { argb ->
+                val activeColor = current.colorArgb == argb
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color(argb))
+                        .border(if (activeColor) 2.dp else 0.75.dp, if (activeColor) palette.accentFill else palette.border, CircleShape)
+                        .clickable { updateActive { it.copy(colorArgb = argb) } },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(
+                onClick = { updateActive { it.copy(normX = 0.5f, normY = 0.5f, rotationDeg = 0f) } },
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(Icons.Rounded.CenterFocusStrong, contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(16.dp))
+            }
+            IconButton(
+                onClick = {
+                    val copyLayer = current.copy(id = UUID.randomUUID().toString(), normY = (current.normY + 0.08f).coerceAtMost(0.90f))
+                    onUpdateOptions { it.copy(textLayers = it.textLayers + copyLayer) }
+                    onSelectTextLayer(copyLayer.id)
+                },
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(15.dp))
+            }
+        }
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        ChoiceChip(
+            label = if (strings.isArabic) "ظل" else "Shadow",
+            selected = current.hasShadow,
+            onClick = { updateActive { it.copy(hasShadow = !it.hasShadow) } },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = if (strings.isArabic) "حدود" else "Stroke",
+            selected = current.strokeWidthPx > 0.5f,
+            onClick = { updateActive { it.copy(strokeWidthPx = if (it.strokeWidthPx > 0.5f) 0f else 3.5f) } },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = if (strings.isArabic) "كشيدة ${current.kashidaLevel}" else "Kashida ${current.kashidaLevel}",
+            selected = current.kashidaLevel > 0,
+            onClick = { updateActive { it.copy(kashidaLevel = (it.kashidaLevel + 1) % 4) } },
+            modifier = Modifier.weight(1f),
+        )
+    }
+
+    StudioSlider(
+        title = if (strings.isArabic) "حجم الخط" else "Font Size",
+        value = (current.fontSizeSp - 14f) / 50f,
+        onValueChange = { v -> updateActive { it.copy(fontSizeSp = 14f + v * 50f) } },
+        defaultValue = (28f - 14f) / 50f,
+    )
+
+    StudioSlider(
+        title = if (strings.isArabic) "الحجم النسبي" else "Scale",
+        value = (current.scale - 0.5f) / 2.0f,
+        onValueChange = { v -> updateActive { it.copy(scale = 0.5f + v * 2.0f) } },
+        defaultValue = 0.25f,
+    )
+
+    if (source != null && source.durationMs > 2_000L) {
+        val trimStart = options.trimStartMs.coerceAtLeast(0L)
+        val trimEnd = (options.trimEndMs ?: source.durationMs).coerceAtLeast(trimStart)
+        val clipDur = (trimEnd - trimStart).coerceAtLeast(0L)
+        val firstEnd = 3_000L.coerceAtMost(clipDur)
+        val lastStart = (clipDur - 3_000L).coerceAtLeast(0L)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            ChoiceChip(
+                label = if (strings.isArabic) "طوال المقطع" else "Full Clip",
+                selected = current.startMs == 0L && current.endMs == null,
+                onClick = { updateActive { it.copy(startMs = 0L, endMs = null) } },
+                modifier = Modifier.weight(1f),
+            )
+            ChoiceChip(
+                label = if (strings.isArabic) "أول 3 ث" else "First 3s",
+                selected = current.startMs == 0L && current.endMs == firstEnd,
+                onClick = { updateActive { it.copy(startMs = 0L, endMs = firstEnd) } },
+                modifier = Modifier.weight(1f),
+            )
+            ChoiceChip(
+                label = if (strings.isArabic) "آخر 3 ث" else "Last 3s",
+                selected = current.endMs == null && current.startMs == lastStart && lastStart > 0L,
+                onClick = { updateActive { it.copy(startMs = lastStart, endMs = null) } },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}

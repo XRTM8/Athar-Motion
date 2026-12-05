@@ -20,6 +20,10 @@ $version = $versionMatch.Groups[1].Value
 $versionCode = [long]$codeMatch.Groups[1].Value
 $package = 'com.xrtm8.upscale'
 $certificate = '39b2da1a2249a87b340b0c94b1d9098829f6f263bb9636f9743cb2c73aa56925'
+$appIdMatch = [regex]::Match($gradleKts, 'applicationId\s*=\s*"([^"]+)"')
+if (!$appIdMatch.Success -or $appIdMatch.Groups[1].Value -cne $package) {
+    throw "Permanent applicationId guardrail failed! Expected '$package' so updates never require reinstall."
+}
 
 if ($version -notmatch '^(\d+)\.(\d{1,3})\.(\d{1,3})$') {
     throw "Invalid versionName: $version"
@@ -125,6 +129,37 @@ try {
         Write-Output "Verified $($variant.Name) APK: $signedApk ($package v$version / $versionCode)"
         $signedFiles += $signedApk
     }
+
+    # Generate SHA256SUMS.txt and latest.json for GitHub Releases & AppUpdater CDN check
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $sumLines = @()
+    $assetEntries = @()
+    $downloadBase = "https://github.com/XRTM8/UPSCALE/releases/download/v$version"
+    foreach ($f in ($signedFiles | Sort-Object)) {
+        $fileObj = Get-Item -LiteralPath $f
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLowerInvariant()
+        $sumLines += "$hash  $($fileObj.Name)"
+        $assetEntries += [ordered]@{
+            name = $fileObj.Name
+            browser_download_url = "$downloadBase/$($fileObj.Name)"
+            size = $fileObj.Length
+            digest = "sha256:$hash"
+        }
+    }
+    $sumsPath = Join-Path $releaseDir 'SHA256SUMS.txt'
+    [IO.File]::WriteAllLines($sumsPath, $sumLines, $utf8NoBom)
+    $assetEntries += [ordered]@{
+        name = 'SHA256SUMS.txt'
+        browser_download_url = "$downloadBase/SHA256SUMS.txt"
+        size = (Get-Item -LiteralPath $sumsPath).Length
+    }
+    $manifest = [ordered]@{
+        tag_name = "v$version"
+        body = "UPSCALE Studio v$version"
+        assets = $assetEntries
+    } | ConvertTo-Json -Depth 5
+    [IO.File]::WriteAllText((Join-Path $releaseDir 'latest.json'), $manifest, $utf8NoBom)
+    Write-Output "Generated SHA256SUMS.txt and latest.json in $releaseDir"
 } finally {
     Remove-Item Env:UPSCALE_ANDROID_SIGNING_PASSWORD -ErrorAction SilentlyContinue
 }
