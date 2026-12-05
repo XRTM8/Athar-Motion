@@ -111,7 +111,8 @@ import com.xrtm8.upscale.ui.components.preview.PreviewScrubberBar
 import com.xrtm8.upscale.ui.components.preview.SafeZonesOverlay
 import com.xrtm8.upscale.ui.theme.LocalAmoledWhite
 import com.xrtm8.upscale.ui.theme.StudioColors
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -214,7 +215,6 @@ fun VideoPreviewStage(
 
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
-    var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var zoomPanX by remember(previewUri) { mutableFloatStateOf(0f) }
     var zoomPanY by remember(previewUri) { mutableFloatStateOf(0f) }
@@ -235,7 +235,6 @@ fun VideoPreviewStage(
             val pos = req.first.coerceAtLeast(0L)
             exoPlayer.seekTo(pos)
             addedAudioPlayer.seekTo(pos)
-            positionMs = pos
         }
     }
 
@@ -306,7 +305,6 @@ fun VideoPreviewStage(
             lastLoadedUri = null
             exoPlayer.clearMediaItems()
             isPlaying = false
-            positionMs = 0L
             durationMs = 0L
             onCaptureActionReady(null)
             return@LaunchedEffect
@@ -317,15 +315,18 @@ fun VideoPreviewStage(
         val shouldPlay = if (isSameSource) exoPlayer.playWhenReady else true
         lastLoadedUri = previewUri
 
-        val effects = VideoEffectsFactory.buildPreviewEffects(
-            paramsRef = shaderParamsRef,
-            cropRect = cropRect,
-            rotationDegrees = if (showResultPreview) 0 else options.rotationDegrees,
-            targetWidth = targetW,
-            targetHeight = targetH,
-            previewTargetFps = previewTargetFps,
-            atharOverlayPath = if (!showResultPreview && options.atharOverlayEnabled) options.atharOverlayPath else null,
-        )
+        val overlayPath = if (!showResultPreview && options.atharOverlayEnabled) options.atharOverlayPath else null
+        val effects = withContext(Dispatchers.IO) {
+            VideoEffectsFactory.buildPreviewEffects(
+                paramsRef = shaderParamsRef,
+                cropRect = cropRect,
+                rotationDegrees = if (showResultPreview) 0 else options.rotationDegrees,
+                targetWidth = targetW,
+                targetHeight = targetH,
+                previewTargetFps = previewTargetFps,
+                atharOverlayPath = overlayPath,
+            )
+        }
         exoPlayer.setVideoEffects(effects)
 
         val itemBuilder = MediaItem.Builder().setUri(previewUri.toUri())
@@ -374,15 +375,6 @@ fun VideoPreviewStage(
                     )
                 }
             }
-        }
-    }
-
-    LaunchedEffect(exoPlayer, isPlaying, previewUri) {
-        while (previewUri != null) {
-            positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-            val d = exoPlayer.duration
-            if (d > 0) durationMs = d
-            delay(if (isPlaying) 100L else 350L)
         }
     }
 
@@ -868,43 +860,19 @@ fun VideoPreviewStage(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 PreviewScrubberBar(
-                    positionMs = positionMs,
+                    exoPlayer = exoPlayer,
+                    addedAudioPlayer = addedAudioPlayer,
+                    previewUri = previewUri,
+                    hasAddedAudio = !options.addedAudioUriString.isNullOrBlank() && !showResultPreview,
                     durationMs = durationMs,
                     isPlaying = isPlaying,
+                    seekRequest = seekRequest,
                     isAmoledWhite = isAmoledWhite,
                     secondaryText = secondaryText,
                     accentText = accentText,
                     accentFill = accentFill,
                     strings = strings,
-                    onStepBack = {
-                        val target = (exoPlayer.currentPosition - 1_000L).coerceAtLeast(0L)
-                        exoPlayer.seekTo(target)
-                        addedAudioPlayer.seekTo(target)
-                        positionMs = target
-                    },
-                    onTogglePlay = {
-                        if (exoPlayer.isPlaying) {
-                            exoPlayer.pause()
-                            addedAudioPlayer.pause()
-                        } else {
-                            exoPlayer.play()
-                            if (!options.addedAudioUriString.isNullOrBlank() && !showResultPreview) {
-                                addedAudioPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
-                                addedAudioPlayer.play()
-                            }
-                        }
-                    },
-                    onStepForward = {
-                        val target = (exoPlayer.currentPosition + 1_000L).coerceAtMost(durationMs.coerceAtLeast(1L))
-                        exoPlayer.seekTo(target)
-                        addedAudioPlayer.seekTo(target)
-                        positionMs = target
-                    },
-                    onSeekTo = { seekMs ->
-                        positionMs = seekMs
-                        exoPlayer.seekTo(seekMs)
-                        addedAudioPlayer.seekTo(seekMs)
-                    },
+                    onDurationUpdate = { d -> durationMs = d },
                 )
             }
         }

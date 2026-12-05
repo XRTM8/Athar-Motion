@@ -153,11 +153,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     init {
-        ExportRepository.initFromPrefs(application)
-
         viewModelScope.launch {
             val savedSession = prefs.loadProjectSession()
             val (caps, recents, restoredMeta) = withContext(Dispatchers.IO) {
+                ExportRepository.initFromPrefs(application)
                 ExportRepository.cleanupStaleCache(application)
                 AppUpdater.cleanupUpdateCache(application)
                 val caps = MediaInspector.inspectDeviceCapabilities(application)

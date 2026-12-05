@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.xrtm8.upscale.BuildConfig
 import com.xrtm8.upscale.engine.RecentExportItem
+import com.xrtm8.upscale.engine.ThumbnailCache
 import com.xrtm8.upscale.model.AppLanguage
 import com.xrtm8.upscale.model.ExportOptions
 import com.xrtm8.upscale.model.PostFormat
@@ -595,10 +596,12 @@ private fun RecentVideoGridCard(
 ) {
     val context = LocalContext.current
     val palette = LocalStudioPalette.current
-    var thumb by remember(item.uriString) { mutableStateOf<Bitmap?>(null) }
+    val cacheKey = "${item.uriString}:${item.sizeBytes}"
+    var thumb by remember(cacheKey) { mutableStateOf(ThumbnailCache.get(cacheKey)) }
 
-    LaunchedEffect(item.uriString) {
-        thumb = withContext(Dispatchers.IO) {
+    LaunchedEffect(cacheKey) {
+        if (thumb != null) return@LaunchedEffect
+        val decoded = withContext(Dispatchers.IO) {
             runCatching {
                 val retriever = MediaMetadataRetriever()
                 try {
@@ -608,6 +611,10 @@ private fun RecentVideoGridCard(
                     runCatching { retriever.release() }
                 }
             }.getOrNull()
+        }
+        if (decoded != null) {
+            ThumbnailCache.put(cacheKey, decoded)
+            thumb = decoded
         }
     }
 

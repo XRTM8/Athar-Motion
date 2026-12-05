@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
 import com.xrtm8.upscale.model.EnhancementPreset
 import com.xrtm8.upscale.model.ExportOptions
 import com.xrtm8.upscale.model.PostFormat
@@ -34,6 +35,7 @@ object AtharProjectBridge {
     private const val MAX_ZIP_ENTRIES = 64
     private const val MAX_MANIFEST_BYTES = 4L * 1024L * 1024L
     private const val MAX_IMAGE_BYTES = 24L * 1024L * 1024L
+    private val overlayCache = LruCache<String, Bitmap>(4)
 
     fun importAtharUri(context: Context, uri: Uri): Result<ImportedAtharProject> = runCatching {
         val rootDir = File(context.cacheDir, "athar_bridge").apply { mkdirs() }
@@ -133,9 +135,12 @@ object AtharProjectBridge {
 
     fun loadOverlayBitmap(path: String?): Bitmap? {
         if (path.isNullOrBlank()) return null
+        overlayCache.get(path)?.takeIf { !it.isRecycled }?.let { return it }
         val file = File(path)
         if (!file.exists() || !file.isFile) return null
-        return runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+        return runCatching { BitmapFactory.decodeFile(path) }.getOrNull()?.also { bmp ->
+            overlayCache.put(path, bmp)
+        }
     }
 
     /** Removes stale athar_bridge subdirectories except those containing any path in [keepPaths]. */

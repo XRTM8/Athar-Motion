@@ -21,6 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,26 +37,51 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.media3.exoplayer.ExoPlayer
 import com.xrtm8.upscale.ui.StudioStrings
 import com.xrtm8.upscale.ui.components.formatMs
 import com.xrtm8.upscale.ui.theme.StudioColors
+import kotlinx.coroutines.delay
 
+/**
+ * Isolated playback scrubber that owns its 100ms polling loop so parent
+ * VideoPreviewStage does not recompose 10 times/second during playback.
+ */
 @Composable
 internal fun PreviewScrubberBar(
-    positionMs: Long,
+    exoPlayer: ExoPlayer,
+    addedAudioPlayer: ExoPlayer,
+    previewUri: String?,
+    hasAddedAudio: Boolean,
     durationMs: Long,
     isPlaying: Boolean,
+    seekRequest: Pair<Long, Long>?,
     isAmoledWhite: Boolean,
     secondaryText: Color,
     accentText: Color,
     accentFill: Color,
     strings: StudioStrings,
-    onStepBack: () -> Unit,
-    onTogglePlay: () -> Unit,
-    onStepForward: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onDurationUpdate: (Long) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
+    var positionMs by remember(previewUri) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(seekRequest) {
+        val req = seekRequest ?: return@LaunchedEffect
+        positionMs = req.first.coerceAtLeast(0L)
+    }
+
+    LaunchedEffect(exoPlayer, isPlaying, previewUri) {
+        while (previewUri != null) {
+            positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val d = exoPlayer.duration
+            if (d > 0 && d != durationMs) {
+                onDurationUpdate(d)
+            }
+            delay(if (isPlaying) 100L else 350L)
+        }
+    }
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         val total = durationMs.coerceAtLeast(1L)
         Row(
@@ -63,7 +93,10 @@ internal fun PreviewScrubberBar(
             IconButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onStepBack()
+                    val target = (exoPlayer.currentPosition - 1_000L).coerceAtLeast(0L)
+                    exoPlayer.seekTo(target)
+                    addedAudioPlayer.seekTo(target)
+                    positionMs = target
                 },
                 modifier = Modifier.size(30.dp),
             ) {
@@ -77,7 +110,16 @@ internal fun PreviewScrubberBar(
             IconButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onTogglePlay()
+                    if (exoPlayer.isPlaying) {
+                        exoPlayer.pause()
+                        addedAudioPlayer.pause()
+                    } else {
+                        exoPlayer.play()
+                        if (hasAddedAudio) {
+                            addedAudioPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
+                            addedAudioPlayer.play()
+                        }
+                    }
                 },
                 modifier = Modifier.size(32.dp),
             ) {
@@ -91,7 +133,10 @@ internal fun PreviewScrubberBar(
             IconButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onStepForward()
+                    val target = (exoPlayer.currentPosition + 1_000L).coerceAtMost(total)
+                    exoPlayer.seekTo(target)
+                    addedAudioPlayer.seekTo(target)
+                    positionMs = target
                 },
                 modifier = Modifier.size(30.dp),
             ) {
@@ -111,14 +156,20 @@ internal fun PreviewScrubberBar(
                     .pointerInput(total) {
                         detectTapGestures { pos ->
                             val f = (pos.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                            onSeekTo((f * total).toLong())
+                            val seekMs = (f * total).toLong()
+                            positionMs = seekMs
+                            exoPlayer.seekTo(seekMs)
+                            addedAudioPlayer.seekTo(seekMs)
                         }
                     }
                     .pointerInput(total) {
                         detectHorizontalDragGestures { change, _ ->
                             change.consume()
                             val f = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                            onSeekTo((f * total).toLong())
+                            val seekMs = (f * total).toLong()
+                            positionMs = seekMs
+                            exoPlayer.seekTo(seekMs)
+                            addedAudioPlayer.seekTo(seekMs)
                         }
                     },
                 contentAlignment = Alignment.Center,
