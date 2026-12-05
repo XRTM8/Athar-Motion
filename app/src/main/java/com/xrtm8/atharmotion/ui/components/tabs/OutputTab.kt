@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,24 @@ internal fun OutputDrawerContent(
     onExportBundle: () -> Unit,
 ) {
     val palette = LocalStudioPalette.current
+    var outputSubTab by remember { mutableIntStateOf(0) }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        ChoiceChip(
+            label = if (strings.isArabic) "المقاس والجودة" else "Format & Quality",
+            selected = outputSubTab == 0,
+            onClick = { outputSubTab = 0 },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = if (strings.isArabic) "القناع والحركة" else "Mask & Motion",
+            selected = outputSubTab == 1,
+            onClick = { outputSubTab = 1 },
+            modifier = Modifier.weight(1f),
+        )
+    }
+
+    if (outputSubTab == 0) {
 
     Text(strings.platform, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -165,6 +187,7 @@ internal fun OutputDrawerContent(
             )
         }
     }
+    } else {
 
     Text(if (strings.isArabic) "حركة الكاميرا" else "Camera Motion", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,6 +217,7 @@ internal fun OutputDrawerContent(
         onValueChange = { v -> onUpdateOptions { it.copy(gradientScrimStrength = v) } },
         defaultValue = 0f,
     )
+    }
 
     if (source?.isHdr == true) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

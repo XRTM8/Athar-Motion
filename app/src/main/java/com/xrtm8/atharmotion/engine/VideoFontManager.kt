@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 data class StudioFontItem(
     val key: String,
     val displayName: String,
+    val displayNameAr: String = displayName,
     val isCustom: Boolean = false,
 )
 
@@ -22,11 +23,12 @@ object VideoFontManager {
     private val typefaceCache = ConcurrentHashMap<String, Typeface>()
 
     val bundledFonts: List<StudioFontItem> = listOf(
-        StudioFontItem("tajawal_bold", "Tajawal Bold"),
-        StudioFontItem("tajawal_medium", "Tajawal Medium"),
-        StudioFontItem("tajawal_regular", "Tajawal Regular"),
-        StudioFontItem("sans_bold", "System Bold"),
-        StudioFontItem("serif_bold", "Editorial Serif"),
+        StudioFontItem("tajawal_bold", "Tajawal Bold", "تجول عريض"),
+        StudioFontItem("tajawal_medium", "Tajawal Medium", "تجول متوسط"),
+        StudioFontItem("tajawal_regular", "Tajawal Regular", "تجول عادي"),
+        StudioFontItem("sans_bold", "System Bold", "خط حديث"),
+        StudioFontItem("serif_bold", "Editorial Serif", "نسخ كلاسيكي"),
+        StudioFontItem("mono_bold", "Monospace", "أحادي العرض"),
     )
 
     fun listAvailableFonts(context: Context): List<StudioFontItem> {
@@ -132,6 +134,7 @@ object VideoFontManager {
                 runCatching { ResourcesCompat.getFont(context, R.font.tajawal_regular) }.getOrNull() ?: Typeface.DEFAULT
             fontKey == "sans_bold" -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             fontKey == "serif_bold" -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            fontKey == "mono_bold" -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             fontKey.startsWith("custom:") -> {
                 val fontsDir = File(context.filesDir, "fonts")
                 val file = File(fontsDir, fontKey.removePrefix("custom:"))

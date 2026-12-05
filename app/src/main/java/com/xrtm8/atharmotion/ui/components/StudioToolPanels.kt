@@ -29,6 +29,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -212,22 +216,43 @@ fun StudioConsoleDrawer(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
                         0 -> {
-                            PresetsDrawerContent(
-                                options = options,
-                                customPresets = customPresets,
-                                strings = strings,
-                                onUpdateOptions = onUpdateOptions,
-                                onApplyPreset = onApplyPreset,
-                                onApplyCustomPreset = onApplyCustomPreset,
-                                onSaveCustomPreset = onSaveCustomPreset,
-                                onDeleteCustomPreset = onDeleteCustomPreset,
-                                onExportAthar = onExportAthar,
-                            )
-                            DetailAndColorDrawerContent(
-                                options = options,
-                                strings = strings,
-                                onUpdateOptions = onUpdateOptions,
-                            )
+                            var appearanceSubTab by remember { mutableIntStateOf(0) }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                ChoiceChip(
+                                    label = if (strings.isArabic) "الأوضاع" else "Presets",
+                                    selected = appearanceSubTab == 0,
+                                    onClick = { appearanceSubTab = 0 },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                ChoiceChip(
+                                    label = if (strings.isArabic) "الألوان والتفاصيل" else "Color & Detail",
+                                    selected = appearanceSubTab == 1,
+                                    onClick = { appearanceSubTab = 1 },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (appearanceSubTab == 0) {
+                                PresetsDrawerContent(
+                                    options = options,
+                                    customPresets = customPresets,
+                                    strings = strings,
+                                    onUpdateOptions = onUpdateOptions,
+                                    onApplyPreset = onApplyPreset,
+                                    onApplyCustomPreset = onApplyCustomPreset,
+                                    onSaveCustomPreset = onSaveCustomPreset,
+                                    onDeleteCustomPreset = onDeleteCustomPreset,
+                                    onExportAthar = onExportAthar,
+                                )
+                            } else {
+                                DetailAndColorDrawerContent(
+                                    options = options,
+                                    strings = strings,
+                                    onUpdateOptions = onUpdateOptions,
+                                )
+                            }
                         }
                         1 -> TextLayersDrawerContent(
                             options = options,

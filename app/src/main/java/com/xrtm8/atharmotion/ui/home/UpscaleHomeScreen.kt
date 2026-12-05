@@ -527,59 +527,47 @@ fun UpscaleHomeScreen(
                 }
             }
 
-            // 4c. Recent Saved Projects Strip
+            // 4c. Recent Saved Projects Grid (2-column with Thumbnails & Count, matching Athar)
             if (state.savedProjects.isNotEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (strings.isArabic) "المشاريع الأخيرة" else "Recent Projects",
-                            color = palette.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            items(state.savedProjects, key = { it.id }) { project ->
-                                val fmtLabel = when (project.postFormat) {
-                                    PostFormat.ORIGINAL -> strings.originalFormat
-                                    PostFormat.REEL -> "9:16"
-                                    PostFormat.FEED -> "4:5"
-                                    PostFormat.LANDSCAPE -> "16:9"
-                                    PostFormat.STORY -> strings.story
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .width(164.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(palette.elevated)
-                                        .border(1.dp, palette.border, RoundedCornerShape(14.dp))
-                                        .clickable {
+                            Text(
+                                text = if (strings.isArabic) "المشاريع والمسودات الأخيرة" else "Recent Projects",
+                                color = palette.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = if (strings.isArabic) "${state.savedProjects.size} مشروع" else "${state.savedProjects.size}",
+                                color = palette.accentInk,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        val projectRows = state.savedProjects.take(4).chunked(2)
+                        projectRows.forEach { rowProjects ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                rowProjects.forEach { project ->
+                                    SavedProjectThumbCard(
+                                        project = project,
+                                        strings = strings,
+                                        onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onOpenSavedProject(project)
-                                        }
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = project.title.ifBlank { "Athar Motion" },
-                                        color = palette.textPrimary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = if (project.textLayerCount > 0) {
-                                            "$fmtLabel • ${project.textLayerCount}T"
-                                        } else {
-                                            fmtLabel
                                         },
-                                        color = palette.textSecondary,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
                                     )
+                                }
+                                if (rowProjects.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -719,6 +707,104 @@ fun UpscaleHomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SavedProjectThumbCard(
+    project: SavedProjectEntry,
+    strings: StudioStrings,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val palette = LocalStudioPalette.current
+    val cacheKey = "proj:${project.uriString}"
+    var thumb by remember(cacheKey) { mutableStateOf(ThumbnailCache.get(cacheKey)) }
+
+    LaunchedEffect(cacheKey) {
+        if (thumb != null) return@LaunchedEffect
+        val decoded = withContext(Dispatchers.IO) {
+            runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, project.uriString.toUri())
+                    retriever.getScaledFrameAtTime(300_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 260, 260)
+                } finally {
+                    runCatching { retriever.release() }
+                }
+            }.getOrNull() ?: runCatching {
+                context.contentResolver.openInputStream(project.uriString.toUri())?.use { stream ->
+                    android.graphics.BitmapFactory.decodeStream(
+                        stream,
+                        null,
+                        android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 },
+                    )
+                }
+            }.getOrNull()
+        }
+        if (decoded != null) {
+            ThumbnailCache.put(cacheKey, decoded)
+            thumb = decoded
+        }
+    }
+
+    val fmtLabel = when (project.postFormat) {
+        PostFormat.ORIGINAL -> strings.originalFormat
+        PostFormat.REEL -> "9:16"
+        PostFormat.FEED -> "4:5"
+        PostFormat.LANDSCAPE -> "16:9"
+        PostFormat.STORY -> strings.story
+    }
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.surface)
+            .border(0.75.dp, palette.border, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(96.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.canvas),
+            contentAlignment = Alignment.Center,
+        ) {
+            val bmp = thumb
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = project.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.PlayCircleOutline,
+                    contentDescription = null,
+                    tint = palette.textMuted,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        Text(
+            text = "\u2066${project.title.ifBlank { "Athar Motion" }}\u2069",
+            color = palette.textPrimary,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = if (project.textLayerCount > 0) "$fmtLabel · ${project.textLayerCount}T" else fmtLabel,
+            color = palette.textSecondary,
+            fontSize = 10.sp,
+            maxLines = 1,
+        )
     }
 }
 

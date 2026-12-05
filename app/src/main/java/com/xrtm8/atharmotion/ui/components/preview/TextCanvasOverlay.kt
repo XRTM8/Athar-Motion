@@ -67,6 +67,7 @@ internal fun TextCanvasOverlay(
     isInteractive: Boolean,
     onSelectLayer: (String) -> Unit,
     onMoveLayer: (String, Float, Float) -> Unit,
+    onDoubleTapLayer: (String) -> Unit = {},
 ) {
     if (layers.isEmpty() || videoWidthPx <= 1f || videoHeightPx <= 1f) return
     val context = LocalContext.current
@@ -160,7 +161,13 @@ internal fun TextCanvasOverlay(
                             if (isInteractive) {
                                 Modifier
                                     .pointerInput(layer.id) {
-                                        detectTapGestures { onSelectLayer(layer.id) }
+                                        detectTapGestures(
+                                            onTap = { onSelectLayer(layer.id) },
+                                            onDoubleTap = {
+                                                onSelectLayer(layer.id)
+                                                onDoubleTapLayer(layer.id)
+                                            },
+                                        )
                                     }
                                     .pointerInput(layer.id, videoWidthPx, videoHeightPx) {
                                         var activeX = latestNormX

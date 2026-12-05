@@ -7,10 +7,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,21 +23,30 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.xrtm8.atharmotion.engine.VideoFontManager
 import com.xrtm8.atharmotion.model.ExportOptions
 import com.xrtm8.atharmotion.model.VideoMetadata
@@ -175,26 +188,142 @@ internal fun TextLayersDrawerContent(
         }
     }
 
-    OutlinedTextField(
-        value = current.text,
-        onValueChange = { next -> updateActive { it.copy(text = next.take(160)) } },
-        label = { Text(if (strings.isArabic) "محتوى النص" else "Text Content", style = MaterialTheme.typography.labelSmall) },
-        maxLines = 3,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    var showTextEditorDialog by remember(current.id) { mutableStateOf(false) }
+    var draftText by remember(current.id, current.text) { mutableStateOf(current.text) }
 
+    if (showTextEditorDialog) {
+        AlertDialog(
+            onDismissRequest = { showTextEditorDialog = false },
+            containerColor = palette.surface,
+            title = {
+                Text(
+                    text = if (strings.isArabic) "تعديل النص والتشكيل" else "Edit Text",
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = draftText,
+                    onValueChange = { draftText = it.take(160) },
+                    placeholder = {
+                        Text(if (strings.isArabic) "اكتب نصك هنا..." else "Type your text...")
+                    },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (draftText.isNotBlank()) {
+                            updateActive { it.copy(text = draftText) }
+                        }
+                        showTextEditorDialog = false
+                    },
+                ) {
+                    Text(
+                        text = if (strings.isArabic) "تطبيق" else "Apply",
+                        color = palette.accentInk,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTextEditorDialog = false }) {
+                    Text(strings.cancel, color = palette.textSecondary)
+                }
+            },
+        )
+    }
+
+    // Athar-matched "تعديل النص والتشكيل" pill button
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.elevated)
+            .border(0.75.dp, palette.borderActive, RoundedCornerShape(12.dp))
+            .clickable {
+                draftText = current.text
+                showTextEditorDialog = true
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = null,
+                tint = palette.accentInk,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = if (strings.isArabic) "تعديل النص والتشكيل" else "Edit Text",
+                color = palette.textPrimary,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Text(
+            text = current.text.lineSequence().firstOrNull().orEmpty().take(16).ifBlank { "..." },
+            color = palette.accentInk,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+    // Athar-matched Font Preview Cards
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         fonts.forEach { font ->
-            ChoiceChip(
-                label = font.displayName,
-                selected = current.fontKey == font.key,
-                onClick = { updateActive { it.copy(fontKey = font.key) } },
-            )
+            val selected = current.fontKey == font.key
+            val fontFamily = remember(font.key) {
+                FontFamily(VideoFontManager.resolveTypeface(context, font.key))
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .width(106.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) palette.accentFill else palette.elevated)
+                    .border(
+                        width = if (selected) 1.dp else 0.75.dp,
+                        color = if (selected) palette.accentFill else palette.border,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .clickable { updateActive { it.copy(fontKey = font.key) } }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = if (strings.isArabic) "أثر يبقى" else "Athar",
+                    fontFamily = fontFamily,
+                    color = if (selected) StudioColors.PureWhite else palette.textPrimary,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (strings.isArabic) font.displayNameAr else font.displayName,
+                    color = if (selected) StudioColors.PureWhite.copy(alpha = 0.88f) else palette.textMuted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 
@@ -280,12 +409,54 @@ internal fun TextLayersDrawerContent(
         )
     }
 
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        ChoiceChip(
+            label = if (strings.isArabic) "أعلى" else "Top",
+            selected = current.normY <= 0.25f,
+            onClick = { updateActive { it.copy(normY = 0.18f) } },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = if (strings.isArabic) "وسط" else "Middle",
+            selected = kotlin.math.abs(current.normY - 0.5f) < 0.08f,
+            onClick = { updateActive { it.copy(normY = 0.5f, normX = 0.5f) } },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = if (strings.isArabic) "أسفل" else "Bottom",
+            selected = current.normY >= 0.75f,
+            onClick = { updateActive { it.copy(normY = 0.82f) } },
+            modifier = Modifier.weight(1f),
+        )
+    }
+
     StudioSlider(
         title = if (strings.isArabic) "حجم الخط" else "Font Size",
         value = (current.fontSizeSp - 14f) / 50f,
         onValueChange = { v -> updateActive { it.copy(fontSizeSp = 14f + v * 50f) } },
         defaultValue = (28f - 14f) / 50f,
     )
+
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        ChoiceChip(
+            label = if (strings.isArabic) "أعلى" else "Top",
+            selected = current.normY <= 0.25f,
+            onClick = { updateActive { it.copy(normY = 0.18f) } },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = if (strings.isArabic) "وسط" else "Middle",
+            selected = kotlin.math.abs(current.normY - 0.5f) < 0.08f,
+            onClick = { updateActive { it.copy(normY = 0.5f, normX = 0.5f) } },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = if (strings.isArabic) "أسفل" else "Bottom",
+            selected = current.normY >= 0.75f,
+            onClick = { updateActive { it.copy(normY = 0.82f) } },
+            modifier = Modifier.weight(1f),
+        )
+    }
 
     StudioSlider(
         title = if (strings.isArabic) "الحجم النسبي" else "Scale",

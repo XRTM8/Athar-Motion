@@ -34,7 +34,10 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compare
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CropFree
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -171,6 +174,7 @@ fun StudioScreen(
 
     var captureFrameAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var isCleanPreviewMode by remember { mutableStateOf(false) }
+    var showLayersDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(state.isExportRunning, view) {
         view.keepScreenOn = state.isExportRunning
@@ -318,6 +322,20 @@ fun StudioScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
+                                            if (state.options.textLayers.isNotEmpty()) {
+                                                IconButton(
+                                                    onClick = { showLayersDialog = true },
+                                                    enabled = !state.isLocked,
+                                                    modifier = Modifier.size(28.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.FormatListBulleted,
+                                                        contentDescription = if (strings.isArabic) "إدارة الطبقات" else "Manage Layers",
+                                                        tint = palette.accentInk,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            }
                                             IconButton(
                                                 onClick = { onOpenSheet(StudioSheet.BATCH) },
                                                 enabled = !state.isLocked,
@@ -681,6 +699,83 @@ fun StudioScreen(
                                 activeBadges = activeBadges,
                             )
                         }
+                    }
+
+                    if (showLayersDialog) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { showLayersDialog = false },
+                            containerColor = palette.surface,
+                            title = {
+                                Text(
+                                    text = if (strings.isArabic) "إدارة طبقات النص" else "Text Layers",
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                )
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    state.options.textLayers.forEachIndexed { idx, layer ->
+                                        val isSel = layer.id == state.selectedTextLayerId
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (isSel) palette.accentSoft else palette.elevated)
+                                                .border(0.75.dp, if (isSel) palette.accentFill else palette.border, RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    onSelectTextLayer(layer.id)
+                                                    onSelectDockTab(1)
+                                                    showLayersDialog = false
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}. ${layer.text.lineSequence().firstOrNull().orEmpty().take(18)}",
+                                                color = palette.textPrimary,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                IconButton(
+                                                    onClick = {
+                                                        val copyLayer = layer.copy(
+                                                            id = java.util.UUID.randomUUID().toString(),
+                                                            normY = (layer.normY + 0.08f).coerceAtMost(0.9f),
+                                                        )
+                                                        onUpdateOptions { it.copy(textLayers = it.textLayers + copyLayer) }
+                                                        onSelectTextLayer(copyLayer.id)
+                                                    },
+                                                    modifier = Modifier.size(28.dp),
+                                                ) {
+                                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        onUpdateOptions { opts ->
+                                                            opts.copy(textLayers = opts.textLayers.filterNot { it.id == layer.id })
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(28.dp),
+                                                ) {
+                                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.danger, modifier = Modifier.size(15.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = { showLayersDialog = false }) {
+                                    Text(strings.close, color = palette.accentInk, fontWeight = FontWeight.Bold)
+                                }
+                            },
+                        )
                     }
 
                     // Clean Preview Mode: unmistakable top-center pill to restore studio controls
