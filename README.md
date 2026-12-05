@@ -4,18 +4,17 @@
 
 > أُرشف إصدار سطح المكتب السابق (Rust / Tauri `0.3.0`) في الفرع `legacy-tauri` والوسم `archive/tauri-v0.3`.
 
-## ما يقدمه الاستوديو (v1.2.0)
+## ما يقدمه الاستوديو (v2.0.0 — Athar Unified Edition)
 
-- **محرك ترقية OpenGL ES متعدد المراحل (100% تطابق بين المعاينة والتصدير):**
-  - **Pass 1 (`CleanupGlEffect`):** إزالة آثار الضغط (`Deblock`) وتنظيف الضوضاء الواعي بالحواف (`Bilateral Denoise`) عند دقة المصدر قبل أي تكبير.
-  - **Pass 2 (`BicubicScaleGlEffect` + `Presentation`):** خوارزمية **16-tap Catmull-Rom Bicubic** مع منع الهالات (`Anti-Ringing Clamp`) لرفع الدقة، وترتيب ذكي للتصغير (`4K ← 1080p`) قبل حدة `CAS`.
-  - **Pass 3 (`UpscaleGlEffect`):** حدة `CAS`، تثبيت الأسود النقي (`Black-Anchor`)، **حبيبات الفيلم العضوية (`Film Grain`)**، **التوهّج البصري (`Optical Glow / Halation`)**، و**مانع تدرج الألوان (`Anti-Banding Dithering`)**.
-- **محرك الصوت الاحترافي (مدمج من `XRTM8/Audio`):**
-  - `85Hz` High-Pass لإزالة الهدير + `ClarityEnhancer` (`Biquad` De-Harsh `6.2 kHz` وAir Presence `12 kHz`) + موازن `-14 LUFS` ومحدّد قمم ناعم + رسم **موجة الصوت (`Waveform`)** على شريط القص الزمني.
-- **تجربة استوديو مبسطة (`Canvas-First` على نمط `XRTM8/Athar-Studio`):**
-  - استبدال تكدس الأشرطة بدرج واحد (`StudioConsoleDrawer`)، وسحب مقابض القص مباشرة على مصغّرات الفيديو وموجة الصوت، والضغط المزدوج على السلايدر لإعادة الضبط.
-- **بنية التوزيع المزدوجة (`github` vs `playstore`) + `ProfileInstaller`:**
-  - فصل صلاحية التحديث الذاتي في نكهة `github` فقط لإبقاء `playstore` متوافقاً مع سياسات Google Play.
+- **تطابق بصري ومعماري 100% مع `Athar-Studio`:**
+  - شاشة رئيسية متكاملة (`UpscaleHomeScreen`: بطاقة المشروع الجديد + اختيار المقاس السريع + استيراد `.athar` + تحسين الدُفعات + استئناف الجلسة + سجل التصديرات بالمصغّرات).
+  - شريط علوي موحّد (`TopStudioBar`) + شريط أدوات بـ 4 تبويبات بسطر واحد (`StudioDock`) + درج تحرير غير حاجب (`StudioConsoleDrawer`) + وضع معاينة صافية (`PreviewReturnButton`) + `StudioSlider` نحيف مع نقطة ارتكاز وضغط مزدوج لإعادة الضبط.
+- **تكامل صيغة `.athar` (`AtharProjectBridge`):**
+  - استيراد ملفات `.athar` مباشرة لمزامنة المقاس وتدرج الألوان وتركيب طبقة التصميم الشفافة (`overlay.png`) فوق الفيديو عبر Media3 `OverlayEffect`.
+- **إضافة ودمج مسار صوتي (`Add & Mix Audio`):**
+  - اختيار موسيقى أو تعليق صوتي (`MP3 / M4A / AAC / WAV`)، مع خيار **الاستبدال** أو **الدمج** والتحكم المستقل بمستوى الصوتين في المعاينة الحية والتصدير (`Media3 Composition`).
+- **محرك OpenGL ES وDSP الصوت من `XRTM8/Audio`:**
+  - تنظيف مسبق ← `16-tap Bicubic` ← حدة `CAS` + تثبيت الأسود النقي + `Film Grain` + `Optical Glow` + مانع تدرج الألوان، مع `ClarityEnhancer` + `Biquad` و`-14 LUFS` وموجة الصوت على شريط القص.
 - **خدمة تصدير ودُفعات مرنة في الخلفية (`ExportForegroundService`):**
   - معالجة طابور الدُفعات بالكامل في الخدمة الخلفية حتى عند تصغير التطبيق، مع `WakeLock`، ودعم مهلة Android 15 (`onTimeout`)، وحفظ الطابور والجلسة، وعرض الأخطاء المترجمة وخيار إعادة المحاولة.
 - **تحديث تلقائي موثّق (`AppUpdater`):**
@@ -29,7 +28,7 @@
 ./gradlew testGithubDebugUnitTest lintGithubDebug assembleGithubRelease
 ```
 
-لتوقيع حزمتَي الإصدار (`arm64-v8a` و`universal`) والتحقق من الشهادة الدائمة (`com.xrtm8.upscale`، `versionCode = 1002000`):
+لتوقيع حزمتَي الإصدار (`arm64-v8a` و`universal`) والتحقق من الشهادة الدائمة (`com.xrtm8.upscale`، `versionCode = 2000000`):
 
 ```powershell
 .\scripts\sign-release.ps1

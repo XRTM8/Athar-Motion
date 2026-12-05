@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -16,7 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.xrtm8.upscale.R
 
 object StudioColors {
-    // Pure AMOLED Dark Surfaces
+    // Pure AMOLED Dark Surfaces (XRTM8 Obsidian)
     val AmoledBlack = Color(0xFF000000)
     val StudioBackground = Color(0xFF0A0B0E)
     val StudioSurface = Color(0xFF14151B)
@@ -32,36 +33,109 @@ object StudioColors {
     // Typography Hierarchy
     val PureWhite = Color(0xFFF5F6F8)
     val MutedWhite = Color(0xFFA1A3AF)
-    val SubtleGray = Color(0xFF636674)
+    val SubtleGray = Color(0xFF858999)
 
     val DarkText = Color(0xFF0F1014)
     val DarkTextMuted = Color(0xFF5A606E)
-    val DarkTextSubtle = Color(0xFF8B92A0)
+    val DarkTextSubtle = Color(0xFF666D7C)
 
     // Velvet Burgundy Luxury Accent
     val BurgundyAccent = Color(0xFF9E1B42)
     val BurgundyTextDark = Color(0xFFE86488)
     val BurgundyDeep = Color(0xFF72142B)
     val BurgundyWarm = Color(0xFF8B1538)
-    val BurgundyMuted = Color(0x249E1B42)
-    val BurgundyBorderActive = Color(0x669E1B42)
+    val BurgundyMuted = Color(0x299E1B42)
+    val BurgundyMutedLight = Color(0x1A72142B)
+    val BurgundyBorderActive = Color(0x73E86488)
+    val BurgundyBorderActiveLight = Color(0x7372142B)
     val BurgundyGlow = Color(0xFF220810)
 
     // Borders & Glass
     val StudioBorder = Color(0x14FFFFFF)
     val StudioBorderSubtle = Color(0x24FFFFFF)
-    val WhiteBorder = Color(0x1F000000)
+    val WhiteBorder = Color(0x1A000000)
     val WhiteBorderSubtle = Color(0x14000000)
     val GlassBackground = Color(0xD90A0B0E)
     val GlassBackgroundWhite = Color(0xF4FFFFFF)
 
     // Functional Status
-    val Success = Color(0xFF4CA87B)
-    val Warning = Color(0xFFD79C4E)
-    val Danger = Color(0xFFD96A5E)
+    val Success = Color(0xFF30D158)
+    val SuccessLight = Color(0xFF15803D)
+    val Warning = Color(0xFFF59E0B)
+    val WarningLight = Color(0xFFB45309)
+    val Danger = Color(0xFFE02447)
+    val DangerLight = Color(0xFFB91C1C)
 }
 
+@Immutable
+data class StudioPalette(
+    val isLight: Boolean,
+    val canvas: Color,
+    val recessed: Color,
+    val surface: Color,
+    val elevated: Color,
+    val active: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val accentFill: Color,
+    val accentInk: Color,
+    val accentSoft: Color,
+    val onAccent: Color,
+    val border: Color,
+    val borderActive: Color,
+    val glass: Color,
+    val success: Color,
+    val warning: Color,
+    val danger: Color,
+)
+
+private val DarkPalette = StudioPalette(
+    isLight = false,
+    canvas = StudioColors.AmoledBlack,
+    recessed = StudioColors.StudioBackground,
+    surface = StudioColors.StudioSurface,
+    elevated = StudioColors.StudioSurfaceElevated,
+    active = StudioColors.StudioSurfaceActive,
+    textPrimary = StudioColors.PureWhite,
+    textSecondary = StudioColors.MutedWhite,
+    textMuted = StudioColors.SubtleGray,
+    accentFill = StudioColors.BurgundyAccent,
+    accentInk = StudioColors.BurgundyTextDark,
+    accentSoft = StudioColors.BurgundyMuted,
+    onAccent = StudioColors.PureWhite,
+    border = StudioColors.StudioBorder,
+    borderActive = StudioColors.BurgundyBorderActive,
+    glass = StudioColors.GlassBackground,
+    success = StudioColors.Success,
+    warning = StudioColors.Warning,
+    danger = StudioColors.Danger,
+)
+
+private val LightPalette = StudioPalette(
+    isLight = true,
+    canvas = StudioColors.AmoledWhite,
+    recessed = StudioColors.WhiteSurface,
+    surface = StudioColors.WhiteSurface,
+    elevated = StudioColors.WhiteSurfaceElevated,
+    active = StudioColors.WhiteSurfaceActive,
+    textPrimary = StudioColors.DarkText,
+    textSecondary = StudioColors.DarkTextMuted,
+    textMuted = StudioColors.DarkTextSubtle,
+    accentFill = StudioColors.BurgundyDeep,
+    accentInk = StudioColors.BurgundyDeep,
+    accentSoft = StudioColors.BurgundyMutedLight,
+    onAccent = StudioColors.AmoledWhite,
+    border = StudioColors.WhiteBorder,
+    borderActive = StudioColors.BurgundyBorderActiveLight,
+    glass = StudioColors.GlassBackgroundWhite,
+    success = StudioColors.SuccessLight,
+    warning = StudioColors.WarningLight,
+    danger = StudioColors.DangerLight,
+)
+
 val LocalAmoledWhite = staticCompositionLocalOf { false }
+val LocalStudioPalette = staticCompositionLocalOf { DarkPalette }
 
 val StudioFontFamily = FontFamily(
     Font(R.font.tajawal_regular, FontWeight.Normal),
@@ -97,7 +171,7 @@ private val LightStudioColorScheme = lightColorScheme(
     onSurface = StudioColors.DarkText,
     onSurfaceVariant = StudioColors.DarkTextMuted,
     outline = StudioColors.WhiteBorder,
-    error = StudioColors.Danger,
+    error = StudioColors.DangerLight,
 )
 
 private fun studioTypography(isAmoledWhite: Boolean): Typography {
@@ -127,7 +201,11 @@ fun UpscaleStudioTheme(
     isAmoledWhite: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalAmoledWhite provides isAmoledWhite) {
+    val palette = if (isAmoledWhite) LightPalette else DarkPalette
+    CompositionLocalProvider(
+        LocalAmoledWhite provides isAmoledWhite,
+        LocalStudioPalette provides palette,
+    ) {
         MaterialTheme(
             colorScheme = if (isAmoledWhite) LightStudioColorScheme else DarkStudioColorScheme,
             typography = studioTypography(isAmoledWhite),

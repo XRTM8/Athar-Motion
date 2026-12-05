@@ -1,12 +1,15 @@
 ﻿package com.xrtm8.upscale.ui
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,31 +21,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowOutward
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.Grain
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ZoomIn
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -67,15 +58,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.xrtm8.upscale.BuildConfig
 import com.xrtm8.upscale.engine.LiveShaderParams
 import com.xrtm8.upscale.engine.RecentExportItem
-import com.xrtm8.upscale.engine.UpdateStatus
-import com.xrtm8.upscale.model.AppLanguage
 import com.xrtm8.upscale.model.CustomPreset
 import com.xrtm8.upscale.model.EnhancementPreset
 import com.xrtm8.upscale.model.ExportOptions
@@ -85,12 +72,13 @@ import com.xrtm8.upscale.model.OutputResolution
 import com.xrtm8.upscale.model.PostFormat
 import com.xrtm8.upscale.ui.components.BatchQueueBottomSheet
 import com.xrtm8.upscale.ui.components.ExportStatusStrip
-import com.xrtm8.upscale.ui.components.OutputToolPanel
-import com.xrtm8.upscale.ui.components.ProcessingToolPanel
 import com.xrtm8.upscale.ui.components.RecentExportsBottomSheet
-import com.xrtm8.upscale.ui.components.UpdateNoticeStrip
+import com.xrtm8.upscale.ui.components.StudioConsoleDrawer
+import com.xrtm8.upscale.ui.components.StudioDock
+import com.xrtm8.upscale.ui.components.TopStudioBar
 import com.xrtm8.upscale.ui.components.VideoPreviewStage
-import com.xrtm8.upscale.ui.theme.LocalAmoledWhite
+import com.xrtm8.upscale.ui.home.UpscaleHomeScreen
+import com.xrtm8.upscale.ui.theme.LocalStudioPalette
 import com.xrtm8.upscale.ui.theme.StudioColors
 import java.util.concurrent.atomic.AtomicReference
 
@@ -98,9 +86,16 @@ import java.util.concurrent.atomic.AtomicReference
 fun StudioScreen(
     state: StudioUiState,
     shaderParamsRef: AtomicReference<LiveShaderParams>,
+    onNavigateHome: () -> Unit,
+    onNavigateStudio: () -> Unit,
     onPickVideo: () -> Unit,
+    onImportAthar: () -> Unit,
+    onPickAudioTrack: () -> Unit,
+    onClearAudioTrack: () -> Unit,
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
+    onSelectDockTab: (Int) -> Unit,
+    onCloseDrawer: () -> Unit,
     onOpenSheet: (StudioSheet) -> Unit,
     onCloseSheet: () -> Unit,
     onToggleSplitCompare: () -> Unit,
@@ -147,12 +142,12 @@ fun StudioScreen(
 ) {
     val strings = stringsFor(state.language)
     val layoutDirection = if (state.language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-    val isAmoledWhite = LocalAmoledWhite.current
-    val haptic = LocalHapticFeedback.current
+    val palette = LocalStudioPalette.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var captureFrameAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var isCleanPreviewMode by remember { mutableStateOf(false) }
 
     DisposableEffect(state.isExportRunning, view) {
         view.keepScreenOn = state.isExportRunning
@@ -169,620 +164,388 @@ fun StudioScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val rootBg = if (isAmoledWhite) StudioColors.AmoledWhite else StudioColors.AmoledBlack
-    val barBg = if (isAmoledWhite) StudioColors.GlassBackgroundWhite else StudioColors.GlassBackground
-    val barBorder = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
-    val pillBg = if (isAmoledWhite) StudioColors.WhiteSurfaceElevated else StudioColors.StudioSurface
-    val primaryText = if (isAmoledWhite) StudioColors.DarkText else StudioColors.PureWhite
-    val secondaryText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
-    val mutedText = if (isAmoledWhite) StudioColors.DarkTextSubtle else StudioColors.SubtleGray
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
-
-    val isToolPanelOpen = state.activeSheet == StudioSheet.PROCESSING || state.activeSheet == StudioSheet.OUTPUT
-
-    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(rootBg)
-                .safeDrawingPadding()
-                .animateContentSize(),
-        ) {
-            // Top bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(barBg)
-                    .border(0.5.dp, barBorder, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "UPSCALE",
-                            color = primaryText,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp,
-                        )
-
-                        val hasReadyUpdate = state.updateStatus is UpdateStatus.Available ||
-                            state.updateStatus is UpdateStatus.ReadyToInstall
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(StudioColors.BurgundyMuted)
-                                .border(
-                                    0.5.dp,
-                                    if (hasReadyUpdate) StudioColors.Success else accentText.copy(alpha = 0.45f),
-                                    RoundedCornerShape(8.dp),
-                                )
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onCheckUpdate()
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            if (hasReadyUpdate) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(StudioColors.Success),
-                                )
-                            }
-                            Text(
-                                text = "\u2066v${BuildConfig.VERSION_NAME}\u2069",
-                                color = accentText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(pillBg)
-                                .border(0.5.dp, barBorder, CircleShape)
-                                .clickable(enabled = !state.isLocked) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onOpenSheet(StudioSheet.BATCH)
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Layers,
-                                contentDescription = strings.batchQueue,
-                                tint = if (state.batchQueue.isNotEmpty()) accentText else primaryText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        if (state.recentExports.isNotEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(pillBg)
-                                    .border(0.5.dp, barBorder, CircleShape)
-                                    .clickable(enabled = !state.isLocked) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onOpenSheet(StudioSheet.EXPORTS)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.History,
-                                    contentDescription = strings.exportsHistory,
-                                    tint = primaryText,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(pillBg)
-                                .border(0.5.dp, barBorder, CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onToggleTheme()
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isAmoledWhite) Icons.Default.DarkMode else Icons.Default.LightMode,
-                                contentDescription = strings.toggleTheme,
-                                tint = if (isAmoledWhite) StudioColors.DarkText else accentText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(19.dp))
-                                .background(pillBg)
-                                .border(0.5.dp, barBorder, RoundedCornerShape(19.dp))
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onToggleLanguage()
-                                }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (state.language == AppLanguage.AR) "EN" else "عربي",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = primaryText,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
+    AnimatedContent(
+        targetState = state.currentScreen,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "screen_nav",
+    ) { screen ->
+        if (screen == AppScreen.HOME) {
+            UpscaleHomeScreen(
+                state = state,
+                strings = strings,
+                onPickVideo = onPickVideo,
+                onSelectFormat = { fmt -> onUpdateOptions { it.copy(postFormat = fmt) } },
+                onResumeActive = onNavigateStudio,
+                onOpenBatch = { onOpenSheet(StudioSheet.BATCH) },
+                onImportAthar = onImportAthar,
+                onToggleTheme = onToggleTheme,
+                onToggleLanguage = onToggleLanguage,
+                onCheckUpdate = onCheckUpdate,
+                onStartUpdateDownload = onStartUpdateDownload,
+                onInstallUpdate = onInstallUpdate,
+                onDismissUpdateBanner = onDismissUpdateBanner,
+                onOpenRecent = onOpenRecent,
+                onShareRecent = onShareRecent,
+                onImportRecent = onImportRecent,
+                onDeleteRecent = onDeleteRecent,
+            )
+        } else {
+            BackHandler {
+                when {
+                    isCleanPreviewMode -> isCleanPreviewMode = false
+                    state.isDrawerOpen -> onCloseDrawer()
+                    else -> onNavigateHome()
                 }
             }
 
-            AnimatedVisibility(
-                visible = state.updateBannerVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                UpdateNoticeStrip(
-                    status = state.updateStatus,
-                    strings = strings,
-                    onDownload = onStartUpdateDownload,
-                    onInstall = onInstallUpdate,
-                    onDismiss = onDismissUpdateBanner,
-                )
-            }
-
-            // Center Video Preview Stage (always un-obscured!)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (state.source != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Movie,
-                                contentDescription = null,
-                                tint = accentText,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = state.activePreviewMetadata?.name ?: strings.noVideoLoaded,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = secondaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val meta = state.activePreviewMetadata
-                        val infoBadge = if (meta != null) {
-                            val fmtTxt = if (state.options.postFormat == PostFormat.ORIGINAL) {
-                                "${meta.displayWidth}:${meta.displayHeight}"
-                            } else {
-                                state.options.postFormat.aspectLabel
-                            }
-                            val hdrTag = if (meta.isHdr) " · HDR" else ""
-                            "\u2066$fmtTxt · ${meta.displayWidth}×${meta.displayHeight} · %.0ffps$hdrTag\u2069".format(meta.frameRate)
-                        } else {
-                            "\u2066${state.options.postFormat.aspectLabel}\u2069"
-                        }
-                        Text(
-                            text = infoBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = primaryText,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(pillBg)
-                                .border(0.5.dp, barBorder, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-
-                VideoPreviewStage(
-                    previewUri = state.activePreviewUri,
-                    metadata = state.source,
-                    options = state.options,
-                    shaderParamsRef = shaderParamsRef,
-                    splitCompareEnabled = state.splitCompareEnabled,
-                    splitPosition = state.splitPosition,
-                    isHoldComparingOriginal = state.isHoldComparingOriginal,
-                    showSafeZones = state.showSafeZones,
-                    previewZoom = state.previewZoom,
-                    showResultPreview = state.showResultPreview,
-                    isLocked = state.isLocked,
-                    seekRequest = state.seekRequest,
-                    recentExport = state.recentExport,
-                    strings = strings,
-                    onPickVideo = onPickVideo,
-                    onSelectQuickFormat = { format ->
-                        onUpdateOptions { it.copy(postFormat = format) }
-                    },
-                    onSplitPositionChange = onSplitPositionChange,
-                    onHoldCompareOriginal = onHoldCompareOriginal,
-                    onCropOffsetChange = { ox, oy ->
-                        onUpdateOptions { it.copy(cropOffsetX = ox, cropOffsetY = oy) }
-                    },
-                    onZoomChange = onZoomChange,
-                    onOpenRecent = onOpenRecent,
-                    onShareRecent = onShareRecent,
-                    onCaptureActionReady = { action -> captureFrameAction = action },
-                    onSaveSnapshot = onSaveSnapshot,
-                    onSnapshotFailed = onSnapshotFailed,
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                )
-
-                if (state.source != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        .fillMaxSize()
+                        .background(palette.canvas)
+                        .safeDrawingPadding(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .animateContentSize(),
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        AnimatedVisibility(visible = !isCleanPreviewMode) {
+                            TopStudioBar(
+                                hasVideo = state.source != null,
+                                isLocked = state.isLocked,
+                                hasBatchItems = state.batchQueue.isNotEmpty(),
+                                strings = strings,
+                                onBackToHome = onNavigateHome,
+                                onPickVideo = onPickVideo,
+                                onOpenBatch = { onOpenSheet(StudioSheet.BATCH) },
+                                onToggleTheme = onToggleTheme,
+                                onToggleCleanPreview = { isCleanPreviewMode = true },
+                                onExportClick = onStartExport,
+                            )
+                        }
+
+                        // Center Video Preview Stage (Clean, generous canvas)
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (!state.showResultPreview) {
-                                MiniChipButton(
-                                    icon = Icons.Rounded.Compare,
-                                    label = strings.compare,
-                                    active = state.splitCompareEnabled,
-                                    onClick = onToggleSplitCompare,
-                                )
-                                MiniChipButton(
-                                    icon = Icons.Rounded.Grain,
-                                    label = strings.simulateCompression,
-                                    active = state.simulateCompression,
-                                    onClick = onToggleSimulateCompression,
-                                )
-                                MiniChipButton(
-                                    icon = Icons.Rounded.CropFree,
-                                    label = strings.safeZones,
-                                    active = state.showSafeZones,
-                                    onClick = onToggleSafeZones,
-                                )
-                            }
-                            MiniChipButton(
-                                icon = Icons.Rounded.ZoomIn,
-                                label = if (state.previewZoom > 1.05f) "\u2066%.1fx\u2069".format(state.previewZoom) else strings.zoom,
-                                active = state.previewZoom > 1.05f,
-                                onClick = onToggleZoom,
-                            )
-                            if (captureFrameAction != null) {
-                                MiniChipButton(
-                                    icon = Icons.Rounded.PhotoCamera,
-                                    label = strings.saveFrame,
-                                    active = false,
-                                    onClick = { captureFrameAction?.invoke() },
-                                )
-                            }
-                        }
-
-                        if (state.completedOutput != null) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                MiniChipButton(
-                                    icon = null,
-                                    label = strings.original,
-                                    active = !state.showResultPreview,
-                                    onClick = { onSetShowResult(false) },
-                                )
-                                MiniChipButton(
-                                    icon = null,
-                                    label = strings.result,
-                                    active = state.showResultPreview,
-                                    onClick = { onSetShowResult(true) },
-                                )
-                            }
-                        }
-                    }
-
-                    if (!isToolPanelOpen) {
-                        val suggestion = state.suggestedPreset
-                        if (suggestion != null && !state.showResultPreview && state.exportState is ExportState.Idle) {
-                            val suggestionText = when (suggestion) {
-                                EnhancementPreset.LOW_LIGHT -> strings.suggestLowLight
-                                EnhancementPreset.SOCIAL_POP -> strings.suggestSocialPop
-                                else -> null
-                            }
-                            if (suggestionText != null) {
+                            if (state.source != null && !isCleanPreviewMode) {
+                                val meta = state.activePreviewMetadata
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(StudioColors.BurgundyMuted)
-                                        .border(0.5.dp, accentText.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                                        .clickable(onClick = onApplySuggestedPreset)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = suggestionText,
+                                        text = meta?.name?.let { "\u2066$it\u2069" } ?: strings.noVideoLoaded,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    val (outW, outH) = state.targetDimensions()
+                                    val fmtTxt = if (state.options.postFormat == PostFormat.ORIGINAL && meta != null) {
+                                        "${meta.displayWidth}:${meta.displayHeight}"
+                                    } else {
+                                        state.options.postFormat.aspectLabel
+                                    }
+                                    Text(
+                                        text = "\u2066$fmtTxt · $outW×$outH\u2069",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = accentText,
+                                        color = palette.textPrimary,
                                         fontWeight = FontWeight.Bold,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = strings.close,
-                                        tint = secondaryText,
                                         modifier = Modifier
-                                            .size(14.dp)
-                                            .clickable(onClick = onDismissSuggestedPreset),
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(palette.surface)
+                                            .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
                                     )
+                                }
+                            }
+
+                            VideoPreviewStage(
+                                previewUri = state.activePreviewUri,
+                                metadata = state.source,
+                                options = state.options,
+                                shaderParamsRef = shaderParamsRef,
+                                splitCompareEnabled = state.splitCompareEnabled,
+                                splitPosition = state.splitPosition,
+                                isHoldComparingOriginal = state.isHoldComparingOriginal,
+                                showSafeZones = state.showSafeZones,
+                                previewZoom = state.previewZoom,
+                                showResultPreview = state.showResultPreview,
+                                isLocked = state.isLocked,
+                                seekRequest = state.seekRequest,
+                                recentExport = state.recentExport,
+                                strings = strings,
+                                onPickVideo = onPickVideo,
+                                onSelectQuickFormat = { format ->
+                                    onUpdateOptions { it.copy(postFormat = format) }
+                                },
+                                onSplitPositionChange = onSplitPositionChange,
+                                onHoldCompareOriginal = onHoldCompareOriginal,
+                                onCropOffsetChange = { ox, oy ->
+                                    onUpdateOptions { it.copy(cropOffsetX = ox, cropOffsetY = oy) }
+                                },
+                                onZoomChange = onZoomChange,
+                                onOpenRecent = onOpenRecent,
+                                onShareRecent = onShareRecent,
+                                onCaptureActionReady = { action -> captureFrameAction = action },
+                                onSaveSnapshot = onSaveSnapshot,
+                                onSnapshotFailed = onSnapshotFailed,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                            )
+
+                            if (state.source != null && !isCleanPreviewMode) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .horizontalScroll(rememberScrollState()),
+                                    ) {
+                                        if (!state.showResultPreview) {
+                                            MiniChipButton(
+                                                icon = Icons.Rounded.Compare,
+                                                label = strings.compare,
+                                                active = state.splitCompareEnabled,
+                                                onClick = onToggleSplitCompare,
+                                            )
+                                            MiniChipButton(
+                                                icon = Icons.Rounded.Grain,
+                                                label = strings.simulateCompression,
+                                                active = state.simulateCompression,
+                                                onClick = onToggleSimulateCompression,
+                                            )
+                                            MiniChipButton(
+                                                icon = Icons.Rounded.CropFree,
+                                                label = strings.safeZones,
+                                                active = state.showSafeZones,
+                                                onClick = onToggleSafeZones,
+                                            )
+                                        }
+                                        MiniChipButton(
+                                            icon = Icons.Rounded.ZoomIn,
+                                            label = if (state.previewZoom > 1.05f) "\u2066%.1fx\u2069".format(state.previewZoom) else strings.zoom,
+                                            active = state.previewZoom > 1.05f,
+                                            onClick = onToggleZoom,
+                                        )
+                                        if (captureFrameAction != null) {
+                                            MiniChipButton(
+                                                icon = Icons.Rounded.PhotoCamera,
+                                                label = strings.saveFrame,
+                                                active = false,
+                                                onClick = { captureFrameAction?.invoke() },
+                                            )
+                                        }
+                                    }
+
+                                    if (state.completedOutput != null) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            MiniChipButton(
+                                                icon = null,
+                                                label = strings.original,
+                                                active = !state.showResultPreview,
+                                                onClick = { onSetShowResult(false) },
+                                            )
+                                            MiniChipButton(
+                                                icon = null,
+                                                label = strings.result,
+                                                active = state.showResultPreview,
+                                                onClick = { onSetShowResult(true) },
+                                            )
+                                        }
+                                    }
+                                }
+
+                                val suggestion = state.suggestedPreset
+                                if (!state.isDrawerOpen && suggestion != null && !state.showResultPreview && state.exportState is ExportState.Idle) {
+                                    val suggestionText = when (suggestion) {
+                                        EnhancementPreset.LOW_LIGHT -> strings.suggestLowLight
+                                        EnhancementPreset.SOCIAL_POP -> strings.suggestSocialPop
+                                        else -> null
+                                    }
+                                    if (suggestionText != null) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier
+                                                .align(Alignment.CenterHorizontally)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(palette.accentSoft)
+                                                .border(0.5.dp, palette.borderActive, RoundedCornerShape(10.dp))
+                                                .clickable(onClick = onApplySuggestedPreset)
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = suggestionText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.accentInk,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = strings.close,
+                                                tint = palette.textSecondary,
+                                                modifier = Modifier
+                                                    .size(14.dp)
+                                                    .clickable(onClick = onDismissSuggestedPreset),
+                                            )
+                                        }
+                                    }
+                                } else if (!state.isDrawerOpen && !state.showResultPreview && state.exportState is ExportState.Idle) {
+                                    val srcShort = minOf(state.source.displayWidth, state.source.displayHeight)
+                                    val isLandscapeSrc = state.source.displayWidth > state.source.displayHeight
+                                    val hintText = when {
+                                        isLandscapeSrc && state.options.postFormat == PostFormat.REEL && state.options.framing == FramingMode.CONTAIN ->
+                                            strings.recommendCoverHint
+                                        srcShort < 1080 && state.options.resolution == OutputResolution.FHD_1080P ->
+                                            strings.recommendUpscaleHint
+                                        else -> null
+                                    }
+                                    if (hintText != null) {
+                                        Text(
+                                            text = hintText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.accentInk,
+                                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        if (!state.showResultPreview && state.exportState is ExportState.Idle) {
-                            val srcShort = minOf(state.source.displayWidth, state.source.displayHeight)
-                            val isLandscapeSrc = state.source.displayWidth > state.source.displayHeight
-                            val hintText = when {
-                                isLandscapeSrc && state.options.postFormat == PostFormat.REEL && state.options.framing == FramingMode.CONTAIN ->
-                                    strings.recommendCoverHint
-                                srcShort < 1080 && state.options.resolution == OutputResolution.FHD_1080P ->
-                                    strings.recommendUpscaleHint
-                                else -> null
-                            }
-                            if (hintText != null) {
+                        if (!isCleanPreviewMode) {
+                            AnimatedVisibility(
+                                visible = state.snapshotStatus != null,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                            ) {
+                                val ok = state.snapshotStatus == SnapshotStatus.SAVED
                                 Text(
-                                    text = hintText,
+                                    text = if (ok) strings.snapshotSaved else strings.snapshotFailed,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = accentText,
-                                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                                    color = if (ok) palette.success else palette.danger,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                                )
+                            }
+
+                            ExportStatusStrip(
+                                exportState = state.exportState,
+                                source = state.source,
+                                strings = strings,
+                                onCancel = onCancelExport,
+                                onOpen = onOpenOutput,
+                                onShare = onShareOutput,
+                                onExportFull = onStartFullExportAfterSample,
+                            )
+
+                            AnimatedVisibility(visible = state.error != null) {
+                                state.error?.let { err ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(MaterialTheme.colorScheme.errorContainer)
+                                            .border(0.5.dp, palette.danger.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = strings.formatError(err),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = StudioColors.PureWhite,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        IconButton(onClick = onDismissError, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Rounded.Close, contentDescription = strings.close, tint = StudioColors.PureWhite, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Athar-matched Console Drawer (swaps cleanly with StudioDock)
+                            AnimatedVisibility(
+                                visible = state.isDrawerOpen,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically(),
+                            ) {
+                                StudioConsoleDrawer(
+                                    selectedTab = state.activeDockTab,
+                                    options = state.options,
+                                    source = state.source,
+                                    capabilities = state.capabilities,
+                                    plan = state.currentPlan(),
+                                    customPresets = state.customPresets,
+                                    strings = strings,
+                                    onUpdateOptions = onUpdateOptions,
+                                    onApplyPreset = onApplyPreset,
+                                    onApplyCustomPreset = onApplyCustomPreset,
+                                    onSaveCustomPreset = onSaveCustomPreset,
+                                    onDeleteCustomPreset = onDeleteCustomPreset,
+                                    onResetFilters = onResetFilters,
+                                    onPickAudioTrack = onPickAudioTrack,
+                                    onClearAudioTrack = onClearAudioTrack,
+                                    onRotateFrame = onRotateFrame,
+                                    onExportBundle = onExportBundle,
+                                    onSeekPreview = onSeekPreview,
+                                    onClosePanel = onCloseDrawer,
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = !state.isDrawerOpen,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically(),
+                            ) {
+                                StudioDock(
+                                    selectedTab = state.activeDockTab,
+                                    isPanelExpanded = state.isDrawerOpen,
+                                    enabled = !state.isLocked,
+                                    strings = strings,
+                                    onTabSelected = onSelectDockTab,
                                 )
                             }
                         }
                     }
-                }
-            }
 
-            // Non-blocking Docked Tool Panels (Processing / Output)
-            AnimatedVisibility(
-                visible = state.activeSheet == StudioSheet.PROCESSING,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                ProcessingToolPanel(
-                    options = state.options,
-                    source = state.source,
-                    capabilities = state.capabilities,
-                    customPresets = state.customPresets,
-                    strings = strings,
-                    onUpdateOptions = onUpdateOptions,
-                    onApplyPreset = onApplyPreset,
-                    onApplyCustomPreset = onApplyCustomPreset,
-                    onSaveCustomPreset = onSaveCustomPreset,
-                    onDeleteCustomPreset = onDeleteCustomPreset,
-                    onResetFilters = onResetFilters,
-                    onDismiss = onCloseSheet,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = state.activeSheet == StudioSheet.OUTPUT,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                OutputToolPanel(
-                    options = state.options,
-                    source = state.source,
-                    capabilities = state.capabilities,
-                    plan = state.currentPlan(),
-                    strings = strings,
-                    onUpdateOptions = onUpdateOptions,
-                    onRotateFrame = onRotateFrame,
-                    onExportBundle = onExportBundle,
-                    onSeekPreview = onSeekPreview,
-                    onDismiss = onCloseSheet,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = state.snapshotStatus != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                val ok = state.snapshotStatus == SnapshotStatus.SAVED
-                Text(
-                    text = if (ok) strings.snapshotSaved else strings.snapshotFailed,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (ok) StudioColors.Success else StudioColors.Danger,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
-                )
-            }
-
-            ExportStatusStrip(
-                exportState = state.exportState,
-                source = state.source,
-                strings = strings,
-                onCancel = onCancelExport,
-                onOpen = onOpenOutput,
-                onShare = onShareOutput,
-                onExportFull = onStartFullExportAfterSample,
-            )
-
-            AnimatedVisibility(visible = state.error != null) {
-                state.error?.let { err ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.errorContainer)
-                            .border(0.5.dp, StudioColors.Danger.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = strings.formatError(err),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = StudioColors.PureWhite,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = onDismissError, modifier = Modifier.size(32.dp)) {
+                    // Athar-matched PreviewReturnButton in Clean Preview Mode
+                    if (isCleanPreviewMode) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(16.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.glass)
+                                .border(0.5.dp, palette.border, RoundedCornerShape(14.dp))
+                                .clickable { isCleanPreviewMode = false }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = Icons.Default.VisibilityOff,
                                 contentDescription = strings.close,
-                                tint = StudioColors.PureWhite,
-                                modifier = Modifier.size(16.dp),
+                                tint = palette.accentInk,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
                 }
-            }
-
-            // Bottom Studio Dock (swaps cleanly with StudioConsoleDrawer when a tool panel is open)
-            AnimatedVisibility(
-                visible = !isToolPanelOpen,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(barBg)
-                    .border(0.5.dp, barBorder, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val (outW, outH) = state.targetDimensions()
-                val currentPlan = state.currentPlan()
-                val formatLabel = when (state.options.postFormat) {
-                    PostFormat.ORIGINAL -> strings.originalFormat
-                    PostFormat.REEL -> strings.reel
-                    PostFormat.FEED -> strings.feed
-                    PostFormat.STORY -> strings.story
-                    PostFormat.LANDSCAPE -> strings.landscape
-                }
-                val estSummary = if (currentPlan != null) {
-                    val estMb = (currentPlan.estimatedBytes / (1024.0 * 1024.0)).coerceAtLeast(0.1)
-                    " · \u2066~%.1f MB\u2069".format(estMb)
-                } else {
-                    ""
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${state.options.platform.label} · $formatLabel · \u2066$outW × $outH\u2069$estSummary",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = secondaryText,
-                    )
-                    Text(
-                        text = "${strings.presetLabel(state.options.preset)} · ${state.options.codec.label}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = mutedText,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    StudioDockItem(
-                        icon = Icons.Rounded.Tune,
-                        label = strings.processing,
-                        selected = state.activeSheet == StudioSheet.PROCESSING,
-                        enabled = !state.isLocked,
-                        onClick = { onOpenSheet(StudioSheet.PROCESSING) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    StudioDockItem(
-                        icon = Icons.Rounded.ArrowOutward,
-                        label = strings.output,
-                        selected = state.activeSheet == StudioSheet.OUTPUT,
-                        enabled = !state.isLocked,
-                        onClick = { onOpenSheet(StudioSheet.OUTPUT) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (state.source != null) {
-                        StudioDockItem(
-                            icon = Icons.Rounded.Add,
-                            label = strings.replaceVideo,
-                            selected = false,
-                            enabled = !state.isLocked,
-                            onClick = onPickVideo,
-                            modifier = Modifier.weight(0.9f),
-                        )
-                    }
-                }
-
-                if (state.source != null || state.isImporting) {
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onStartExport()
-                        },
-                        enabled = !state.isLocked,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentFill,
-                            contentColor = StudioColors.PureWhite,
-                            disabledContainerColor = if (isAmoledWhite) StudioColors.WhiteSurfaceActive else StudioColors.StudioSurfaceActive,
-                            disabledContentColor = mutedText,
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                    ) {
-                        Text(
-                            text = if (state.isImporting) strings.preparing else strings.enhanceAndExport,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
             }
         }
 
@@ -807,7 +570,7 @@ fun StudioScreen(
                 onStartBatch = onStartBatchExport,
                 onDismiss = onCloseSheet,
             )
-            else -> {}
+            StudioSheet.NONE -> {}
         }
     }
 }
@@ -820,23 +583,18 @@ private fun MiniChipButton(
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val accentBorder = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
+    val palette = LocalStudioPalette.current
     val bg = when {
-        active -> StudioColors.BurgundyMuted
-        isAmoledWhite -> StudioColors.WhiteSurfaceElevated
-        else -> StudioColors.StudioSurface
+        active -> palette.accentSoft
+        else -> palette.surface
     }
     val border = when {
-        active -> accentBorder
-        isAmoledWhite -> StudioColors.WhiteBorder
-        else -> StudioColors.StudioBorder
+        active -> palette.accentFill
+        else -> palette.border
     }
     val textColor = when {
-        active -> if (isAmoledWhite) accentText else StudioColors.PureWhite
-        isAmoledWhite -> StudioColors.DarkTextMuted
-        else -> StudioColors.MutedWhite
+        active -> if (palette.isLight) palette.accentInk else StudioColors.PureWhite
+        else -> palette.textSecondary
     }
 
     Row(
@@ -850,14 +608,14 @@ private fun MiniChipButton(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp),
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (active) accentText else textColor,
-                modifier = Modifier.size(14.dp),
+                tint = if (active) palette.accentInk else textColor,
+                modifier = Modifier.size(13.dp),
             )
         }
         Text(
@@ -865,51 +623,7 @@ private fun MiniChipButton(
             style = MaterialTheme.typography.labelSmall,
             color = textColor,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-        )
-    }
-}
-
-@Composable
-private fun StudioDockItem(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val accentBg = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
-    val mutedText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
-    val subtleIcon = if (isAmoledWhite) StudioColors.DarkTextSubtle else StudioColors.SubtleGray
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) accentBg.copy(alpha = 0.18f) else Color.Transparent)
-            .clickable(enabled = enabled) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-            .padding(vertical = 8.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (!enabled) subtleIcon else if (selected) accentText else subtleIcon,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            color = if (!enabled) subtleIcon else if (selected) accentText else mutedText,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

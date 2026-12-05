@@ -129,3 +129,31 @@ class AudioEnhancerProcessor : BaseAudioProcessor() {
         }
     }
 }
+
+/**
+ * Clean PCM-16 volume scaler for mixing original video audio with added music/voiceover tracks.
+ */
+@UnstableApi
+class VolumeAudioProcessor(private val gain: Float) : BaseAudioProcessor() {
+
+    override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount <= 0) {
+            return AudioFormat.NOT_SET
+        }
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val remaining = inputBuffer.remaining()
+        if (remaining == 0) return
+        val out = replaceOutputBuffer(remaining)
+        while (inputBuffer.remaining() >= 2) {
+            val s = (inputBuffer.getShort().toFloat() * gain).toInt().coerceIn(-32768, 32767).toShort()
+            out.putShort(s)
+        }
+        while (inputBuffer.hasRemaining()) {
+            out.put(inputBuffer.get())
+        }
+        out.flip()
+    }
+}

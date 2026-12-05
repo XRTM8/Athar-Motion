@@ -9,10 +9,12 @@ import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BaseGlShaderProgram
+import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Crop
 import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import com.xrtm8.upscale.model.ExportOptions
@@ -670,6 +672,11 @@ object VideoEffectsFactory {
 
         // Pass 3: Target-resolution CAS Detail + Tone + Vibrance + Anti-banding dither.
         effects += UpscaleGlEffect(paramsProvider = { exportParams }, isLivePreview = false)
+
+        // Optional transparent .athar design overlay composited cleanly at target resolution.
+        AtharProjectBridge.loadOverlayBitmap(plan.atharOverlayPath)?.let { overlayBmp ->
+            effects += OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBmp)))
+        }
         return effects
     }
 
@@ -680,6 +687,7 @@ object VideoEffectsFactory {
         targetWidth: Int,
         targetHeight: Int,
         previewTargetFps: Int?,
+        atharOverlayPath: String? = null,
     ): List<Effect> {
         val effects = mutableListOf<Effect>()
         if (rotationDegrees != 0) {
@@ -703,6 +711,9 @@ object VideoEffectsFactory {
             isLivePreview = true,
         )
         effects += UpscaleGlEffect(paramsProvider = { paramsRef.get() }, isLivePreview = true)
+        AtharProjectBridge.loadOverlayBitmap(atharOverlayPath)?.let { overlayBmp ->
+            effects += OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBmp)))
+        }
         return effects
     }
 

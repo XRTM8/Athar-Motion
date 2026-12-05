@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import com.xrtm8.upscale.UpscaleApp
 import com.xrtm8.upscale.data.PreferencesStore
 import com.xrtm8.upscale.data.SavedProjectSession
 import com.xrtm8.upscale.engine.AppUpdater
+import com.xrtm8.upscale.engine.AtharProjectBridge
 import com.xrtm8.upscale.engine.ExportForegroundService
 import com.xrtm8.upscale.engine.ExportRepository
 import com.xrtm8.upscale.engine.LiveShaderParams
@@ -45,10 +47,13 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+enum class AppScreen {
+    HOME,
+    STUDIO,
+}
+
 enum class StudioSheet {
     NONE,
-    PROCESSING,
-    OUTPUT,
     EXPORTS,
     BATCH,
 }
@@ -59,12 +64,15 @@ enum class SnapshotStatus {
 }
 
 data class StudioUiState(
+    val currentScreen: AppScreen = AppScreen.HOME,
     val language: AppLanguage = AppLanguage.AR,
     val isAmoledWhite: Boolean = false,
     val options: ExportOptions = ExportOptions(),
     val capabilities: DeviceCapabilities = DeviceCapabilities(),
     val source: VideoMetadata? = null,
     val exportState: ExportState = ExportState.Idle,
+    val activeDockTab: Int = 0,
+    val isDrawerOpen: Boolean = false,
     val activeSheet: StudioSheet = StudioSheet.NONE,
     val splitCompareEnabled: Boolean = false,
     val splitPosition: Float = 0.5f,
@@ -281,6 +289,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             prefs.saveAmoledWhite(nextWhite)
             state.copy(isAmoledWhite = nextWhite)
         }
+    }
+
+    fun navigateToHome() {
+        _uiState.update { it.copy(currentScreen = AppScreen.HOME, isDrawerOpen = false, activeSheet = StudioSheet.NONE) }
+    }
+
+    fun navigateToStudio() {
+        _uiState.update { it.copy(currentScreen = AppScreen.STUDIO, activeSheet = StudioSheet.NONE) }
+    }
+
+    fun selectDockTab(tab: Int) {
+        _uiState.update { state ->
+            if (state.isDrawerOpen && state.activeDockTab == tab) {
+                state.copy(isDrawerOpen = false)
+            } else {
+                state.copy(activeDockTab = tab, isDrawerOpen = true, activeSheet = StudioSheet.NONE)
+            }
+        }
+    }
+
+    fun closeDrawer() {
+        _uiState.update { it.copy(isDrawerOpen = false) }
     }
 
     fun openSheet(sheet: StudioSheet) {
@@ -656,6 +686,69 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun attachAudioTrack(uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val audioName = withContext(Dispatchers.IO) {
+                runCatching {
+                    app.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                var display = "audio.mp3"
+                app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0 && !c.isNull(idx)) display = c.getString(idx)
+                    }
+                }
+                display
+            }
+            updateOptions {
+                it.copy(
+                    addedAudioUriString = uri.toString(),
+                    addedAudioName = audioName,
+                    muteAudio = false,
+                )
+            }
+            _uiState.update { it.copy(activeDockTab = 2, isDrawerOpen = true) }
+        }
+    }
+
+    fun clearAddedAudioTrack() {
+        updateOptions {
+            it.copy(
+                addedAudioUriString = null,
+                addedAudioName = null,
+                replaceOriginalAudio = false,
+            )
+        }
+    }
+
+    fun importAtharProject(uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                AtharProjectBridge.importAtharUri(app, uri)
+            }
+            result.onSuccess { project ->
+                updateOptions { current ->
+                    AtharProjectBridge.applyToOptions(project, current).copy(
+                        atharProjectTitle = project.title,
+                        atharOverlayPath = project.overlayPngPath,
+                        atharOverlayEnabled = project.overlayPngPath != null,
+                    )
+                }
+                if (_uiState.value.source != null) {
+                    _uiState.update { it.copy(currentScreen = AppScreen.STUDIO, activeDockTab = 0, isDrawerOpen = true) }
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: "Invalid .athar file.")) }
+            }
+        }
+    }
+
     fun importVideo(uri: Uri) {
         if (_uiState.value.isLocked) return
         val app = getApplication<Application>()
@@ -706,6 +799,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                     syncShaderParams(nextOptions, state.splitCompareEnabled, state.splitPosition, false, false, state.simulateCompression)
                     state.copy(
+                        currentScreen = AppScreen.STUDIO,
                         source = meta,
                         capabilities = caps,
                         options = nextOptions,
@@ -713,6 +807,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         exportState = ExportState.Idle,
                         showResultPreview = false,
                         isHoldComparingOriginal = false,
+                        isDrawerOpen = false,
                         activeSheet = StudioSheet.NONE,
                         isImporting = false,
                         previewZoom = 1f,
@@ -752,6 +847,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         capabilities = caps,
+                        isDrawerOpen = false,
                         activeSheet = StudioSheet.NONE,
                         showResultPreview = false,
                         error = null,

@@ -333,20 +333,53 @@ class ExportForegroundService : Service() {
             )
         }
 
-        val audioProcessors: List<AudioProcessor> = if (request.plan.audioNormalize && !request.plan.muteAudio) {
-            listOf(AudioEnhancerProcessor())
-        } else {
-            emptyList()
+        val sourceAudioProcessors = mutableListOf<AudioProcessor>()
+        if (!request.plan.muteAudio && !request.plan.replaceOriginalAudio) {
+            if (kotlin.math.abs(request.plan.originalAudioVolume - 1.0f) > 0.02f) {
+                sourceAudioProcessors += VolumeAudioProcessor(request.plan.originalAudioVolume)
+            }
+            if (request.plan.audioNormalize && request.plan.addedAudioUriString == null) {
+                sourceAudioProcessors += AudioEnhancerProcessor()
+            }
         }
+
         val videoEffects = VideoEffectsFactory.buildExportEffects(request.plan, request.options)
+        val removeVideoAudio = request.plan.muteAudio || request.plan.replaceOriginalAudio
         val editedItem = EditedMediaItem.Builder(mediaItemBuilder.build())
-            .setRemoveAudio(request.plan.muteAudio)
-            .setEffects(Effects(audioProcessors, videoEffects))
+            .setRemoveAudio(removeVideoAudio)
+            .setEffects(Effects(sourceAudioProcessors, videoEffects))
             .build()
 
-        val composition = Composition.Builder(
+        val sequences = mutableListOf(
             EditedMediaItemSequence.Builder(listOf(editedItem)).build(),
-        ).apply {
+        )
+        val addedAudioUri = request.plan.addedAudioUriString
+        if (!request.plan.muteAudio && !addedAudioUri.isNullOrBlank()) {
+            val audioClipItem = MediaItem.Builder()
+                .setUri(addedAudioUri.toUri())
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(0L)
+                        .setEndPositionMs(request.plan.effectiveDurationMs)
+                        .build(),
+                )
+                .build()
+            val addedProcessors = mutableListOf<AudioProcessor>(
+                VolumeAudioProcessor(request.plan.addedAudioVolume),
+            )
+            if (request.plan.audioNormalize) {
+                addedProcessors += AudioEnhancerProcessor()
+            }
+            val editedAudio = EditedMediaItem.Builder(audioClipItem)
+                .setRemoveVideo(true)
+                .setEffects(Effects(addedProcessors, emptyList()))
+                .build()
+            sequences += EditedMediaItemSequence.Builder(listOf(editedAudio))
+                .setIsLooping(true)
+                .build()
+        }
+
+        val composition = Composition.Builder(sequences).apply {
             if (request.plan.toneMapHdrToSdr) {
                 setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
             }

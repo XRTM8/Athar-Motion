@@ -70,6 +70,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val pickAudioLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent(),
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.attachAudioTrack(uri)
+                }
+            }
+
+            val importAtharLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent(),
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.importAtharProject(uri)
+                }
+            }
+
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission(),
             ) {
@@ -89,13 +105,20 @@ class MainActivity : ComponentActivity() {
                 StudioScreen(
                     state = state,
                     shaderParamsRef = viewModel.liveShaderParams,
+                    onNavigateHome = viewModel::navigateToHome,
+                    onNavigateStudio = viewModel::navigateToStudio,
                     onPickVideo = {
                         pickVideoLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
                         )
                     },
+                    onImportAthar = { importAtharLauncher.launch("*/*") },
+                    onPickAudioTrack = { pickAudioLauncher.launch("audio/*") },
+                    onClearAudioTrack = viewModel::clearAddedAudioTrack,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onToggleTheme = viewModel::toggleTheme,
+                    onSelectDockTab = viewModel::selectDockTab,
+                    onCloseDrawer = viewModel::closeDrawer,
                     onOpenSheet = viewModel::openSheet,
                     onCloseSheet = viewModel::closeSheet,
                     onToggleSplitCompare = viewModel::toggleSplitCompare,

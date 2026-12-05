@@ -193,6 +193,14 @@ data class ExportOptions(
     val audioNormalize: Boolean = true,
     val muteAudio: Boolean = false,
     val audioQuality: AudioQuality = AudioQuality.AAC_192,
+    val addedAudioUriString: String? = null,
+    val addedAudioName: String? = null,
+    val replaceOriginalAudio: Boolean = false,
+    val originalAudioVolume: Float = 1.0f,
+    val addedAudioVolume: Float = 0.85f,
+    val atharProjectTitle: String? = null,
+    val atharOverlayPath: String? = null,
+    val atharOverlayEnabled: Boolean = true,
     val keepHdr: Boolean = false,
     val rotationDegrees: Int = 0,
     val cropOffsetX: Float = 0f,
@@ -375,6 +383,11 @@ data class ExportPlan(
     val muteAudio: Boolean,
     val audioNormalize: Boolean,
     val audioBitrateBps: Int = 192_000,
+    val addedAudioUriString: String? = null,
+    val replaceOriginalAudio: Boolean = false,
+    val originalAudioVolume: Float = 1.0f,
+    val addedAudioVolume: Float = 0.85f,
+    val atharOverlayPath: String? = null,
     val targetFps: Int?,
     val rotationDegrees: Int,
     val trimStartMs: Long,
@@ -478,16 +491,23 @@ object ExportPlanCalculator {
             null
         }
 
-        val muteAudio = options.muteAudio || !source.hasAudio
+        val hasAddedAudio = !options.muteAudio && !options.addedAudioUriString.isNullOrBlank()
+        val keepSourceAudio = !options.muteAudio && source.hasAudio && !(hasAddedAudio && options.replaceOriginalAudio)
+        val muteAllAudio = options.muteAudio || (!source.hasAudio && !hasAddedAudio)
         val plan = ExportPlan(
             targetWidth = width,
             targetHeight = height,
             bitrateBps = bitrate,
             useHevc = useHevc,
             toneMapHdrToSdr = source.isHdr && !options.keepHdr,
-            muteAudio = muteAudio,
-            audioNormalize = !muteAudio && options.audioNormalize,
-            audioBitrateBps = if (muteAudio) 0 else options.audioQuality.bitrateBps,
+            muteAudio = muteAllAudio,
+            audioNormalize = !muteAllAudio && options.audioNormalize,
+            audioBitrateBps = if (muteAllAudio) 0 else options.audioQuality.bitrateBps,
+            addedAudioUriString = if (hasAddedAudio) options.addedAudioUriString else null,
+            replaceOriginalAudio = !keepSourceAudio,
+            originalAudioVolume = options.originalAudioVolume.coerceIn(0f, 1.5f),
+            addedAudioVolume = options.addedAudioVolume.coerceIn(0f, 1.5f),
+            atharOverlayPath = if (options.atharOverlayEnabled) options.atharOverlayPath else null,
             targetFps = effectiveTargetFps,
             rotationDegrees = options.rotationDegrees,
             trimStartMs = trimStart,
