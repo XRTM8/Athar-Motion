@@ -1,0 +1,127 @@
+package com.xrtm8.upscale.ui.components.tabs
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.xrtm8.upscale.model.AudioQuality
+import com.xrtm8.upscale.model.ExportOptions
+import com.xrtm8.upscale.model.VideoMetadata
+import com.xrtm8.upscale.ui.StudioStrings
+import com.xrtm8.upscale.ui.components.ChoiceChip
+import com.xrtm8.upscale.ui.components.StudioSlider
+import com.xrtm8.upscale.ui.components.TrimWaveformTimeline
+import com.xrtm8.upscale.ui.theme.LocalStudioPalette
+import com.xrtm8.upscale.ui.theme.StudioColors
+
+@Composable
+internal fun AudioAndTrimDrawerContent(
+    options: ExportOptions,
+    source: VideoMetadata?,
+    strings: StudioStrings,
+    onUpdateOptions: ((ExportOptions) -> ExportOptions) -> Unit,
+    onPickAudioTrack: () -> Unit,
+    onClearAudioTrack: () -> Unit,
+    onSeekPreview: (Long) -> Unit,
+) {
+    val palette = LocalStudioPalette.current
+
+    if (source != null && source.durationMs > 1_000L) {
+        TrimWaveformTimeline(
+            source = source,
+            trimStartMs = options.trimStartMs,
+            trimEndMs = options.trimEndMs,
+            strings = strings,
+            onCommitTrim = { s, e -> onUpdateOptions { it.copy(trimStartMs = s, trimEndMs = e) } },
+            onSeekPreview = onSeekPreview,
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.elevated)
+            .border(0.5.dp, palette.border, RoundedCornerShape(12.dp))
+            .clickable(onClick = onPickAudioTrack)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(18.dp))
+            Text(
+                text = options.addedAudioName?.let { "\u2066$it\u2069" } ?: strings.addAudioTrack,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (options.addedAudioUriString != null) {
+            IconButton(onClick = onClearAudioTrack, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = strings.removeAudio, tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+            }
+        }
+    }
+
+    if (options.addedAudioUriString != null && !options.muteAudio) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ChoiceChip(strings.mixAudio, !options.replaceOriginalAudio, { onUpdateOptions { it.copy(replaceOriginalAudio = false) } }, Modifier.weight(1f))
+            ChoiceChip(strings.replaceOriginalAudio, options.replaceOriginalAudio, { onUpdateOptions { it.copy(replaceOriginalAudio = true) } }, Modifier.weight(1f))
+        }
+        if (!options.replaceOriginalAudio && source?.hasAudio == true) {
+            StudioSlider(strings.originalVolumeLabel, options.originalAudioVolume, { v -> onUpdateOptions { it.copy(originalAudioVolume = v) } }, defaultValue = 1.0f)
+        }
+        StudioSlider(strings.addedAudioVolumeLabel, options.addedAudioVolume, { v -> onUpdateOptions { it.copy(addedAudioVolume = v) } }, defaultValue = 0.85f)
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        ChoiceChip(strings.keepAudio, !options.muteAudio, { onUpdateOptions { it.copy(muteAudio = false) } }, Modifier.weight(1f))
+        ChoiceChip(strings.muteAudio, options.muteAudio, { onUpdateOptions { it.copy(muteAudio = true) } }, Modifier.weight(1f))
+    }
+
+    if (!options.muteAudio) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            AudioQuality.entries.forEach { aq ->
+                ChoiceChip(aq.label, options.audioQuality == aq, { onUpdateOptions { it.copy(audioQuality = aq) } }, Modifier.weight(1f))
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(strings.audioNormalizeLabel, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+            Switch(
+                checked = options.audioNormalize,
+                onCheckedChange = { checked -> onUpdateOptions { it.copy(audioNormalize = checked) } },
+                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+            )
+        }
+    }
+}

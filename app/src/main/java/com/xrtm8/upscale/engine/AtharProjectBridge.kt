@@ -10,6 +10,7 @@ import com.xrtm8.upscale.model.PostFormat
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.UUID
 import java.util.zip.ZipInputStream
 
 data class ImportedAtharProject(
@@ -35,10 +36,8 @@ object AtharProjectBridge {
     private const val MAX_IMAGE_BYTES = 24L * 1024L * 1024L
 
     fun importAtharUri(context: Context, uri: Uri): Result<ImportedAtharProject> = runCatching {
-        val workDir = File(context.cacheDir, "athar_bridge").apply {
-            if (exists()) deleteRecursively()
-            mkdirs()
-        }
+        val rootDir = File(context.cacheDir, "athar_bridge").apply { mkdirs() }
+        val workDir = File(rootDir, UUID.randomUUID().toString()).apply { mkdirs() }
         var manifestJson: JSONObject? = null
         var overlayPath: String? = null
         var thumbPath: String? = null
@@ -134,7 +133,27 @@ object AtharProjectBridge {
 
     fun loadOverlayBitmap(path: String?): Bitmap? {
         if (path.isNullOrBlank()) return null
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return null
         return runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+    }
+
+    /** Removes stale athar_bridge subdirectories except those containing any path in [keepPaths]. */
+    fun cleanupStaleCache(context: Context, keepPaths: Set<String>) {
+        val rootDir = File(context.cacheDir, "athar_bridge")
+        if (!rootDir.exists() || !rootDir.isDirectory) return
+        val keepDirs = keepPaths
+            .filter { it.isNotBlank() }
+            .mapNotNull { File(it).parentFile?.canonicalPath }
+            .toSet()
+        rootDir.listFiles()?.forEach { child ->
+            val canonical = runCatching { child.canonicalPath }.getOrNull()
+            if (child.isDirectory && canonical !in keepDirs) {
+                child.deleteRecursively()
+            } else if (child.isFile && canonical !in keepPaths) {
+                child.delete()
+            }
+        }
     }
 
     private fun readBounded(zip: ZipInputStream, maxBytes: Long): ByteArray {

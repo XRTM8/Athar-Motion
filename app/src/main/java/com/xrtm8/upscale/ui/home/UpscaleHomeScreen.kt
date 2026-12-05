@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Layers
@@ -289,6 +290,52 @@ fun UpscaleHomeScreen(
                             contentDescription = null,
                             tint = palette.accentInk,
                             modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            // 3b. Active .athar Template Ready Strip
+            if (state.options.atharProjectTitle != null) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.elevated)
+                            .border(0.75.dp, palette.borderActive, RoundedCornerShape(14.dp))
+                            .clickable {
+                                if (state.source != null) onResumeActive() else onPickVideo()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = palette.accentInk,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "${strings.atharOverlayLabel}: \u2066${state.options.atharProjectTitle}\u2069",
+                                color = palette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = palette.accentInk,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }

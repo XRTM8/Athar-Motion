@@ -71,15 +71,18 @@ class MainActivity : ComponentActivity() {
             }
 
             val pickAudioLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.GetContent(),
+                contract = ActivityResultContracts.OpenDocument(),
             ) { uri ->
                 if (uri != null) {
+                    runCatching {
+                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
                     viewModel.attachAudioTrack(uri)
                 }
             }
 
             val importAtharLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.GetContent(),
+                contract = ActivityResultContracts.OpenDocument(),
             ) { uri ->
                 if (uri != null) {
                     viewModel.importAtharProject(uri)
@@ -112,8 +115,8 @@ class MainActivity : ComponentActivity() {
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
                         )
                     },
-                    onImportAthar = { importAtharLauncher.launch("*/*") },
-                    onPickAudioTrack = { pickAudioLauncher.launch("audio/*") },
+                    onImportAthar = { importAtharLauncher.launch(arrayOf("*/*")) },
+                    onPickAudioTrack = { pickAudioLauncher.launch(arrayOf("audio/*")) },
                     onClearAudioTrack = viewModel::clearAddedAudioTrack,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onToggleTheme = viewModel::toggleTheme,
@@ -212,7 +215,25 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         if (incomingUri != null) {
-            viewModel.importVideo(incomingUri)
+            if (isAtharArchiveUri(incomingUri)) {
+                viewModel.importAtharProject(incomingUri)
+            } else {
+                viewModel.importVideo(incomingUri)
+            }
         }
+    }
+
+    private fun isAtharArchiveUri(uri: Uri): Boolean {
+        val path = uri.path.orEmpty()
+        if (path.endsWith(".athar", ignoreCase = true)) return true
+        val mime = contentResolver.getType(uri).orEmpty()
+        if (mime.startsWith("video/", ignoreCase = true)) return false
+        return runCatching {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val header = ByteArray(4)
+                val read = stream.read(header)
+                read == 4 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte()
+            } ?: false
+        }.getOrDefault(false)
     }
 }

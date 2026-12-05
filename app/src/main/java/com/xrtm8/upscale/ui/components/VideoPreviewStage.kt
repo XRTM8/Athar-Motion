@@ -60,6 +60,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +107,8 @@ import com.xrtm8.upscale.model.PlatformPreset
 import com.xrtm8.upscale.model.PostFormat
 import com.xrtm8.upscale.model.VideoMetadata
 import com.xrtm8.upscale.ui.StudioStrings
+import com.xrtm8.upscale.ui.components.preview.PreviewScrubberBar
+import com.xrtm8.upscale.ui.components.preview.SafeZonesOverlay
 import com.xrtm8.upscale.ui.theme.LocalAmoledWhite
 import com.xrtm8.upscale.ui.theme.StudioColors
 import kotlinx.coroutines.delay
@@ -250,11 +253,14 @@ fun VideoPreviewStage(
         }
     }
 
+    val latestAddedAudioUri by rememberUpdatedState(options.addedAudioUriString)
+    val latestShowResult by rememberUpdatedState(showResultPreview)
+
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (!options.addedAudioUriString.isNullOrBlank() && !showResultPreview) {
+                if (!latestAddedAudioUri.isNullOrBlank() && !latestShowResult) {
                     if (playing) {
                         addedAudioPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
                         addedAudioPlayer.play()
@@ -861,117 +867,45 @@ fun VideoPreviewStage(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    val total = durationMs.coerceAtLeast(1L)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth(0.96f)
-                            .height(36.dp),
-                    ) {
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                val target = (exoPlayer.currentPosition - 1_000L).coerceAtLeast(0L)
-                                exoPlayer.seekTo(target)
-                                addedAudioPlayer.seekTo(target)
-                                positionMs = target
-                            },
-                            modifier = Modifier.size(30.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FastRewind,
-                                contentDescription = strings.stepBack,
-                                tint = secondaryText,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (exoPlayer.isPlaying) {
-                                    exoPlayer.pause()
-                                    addedAudioPlayer.pause()
-                                } else {
-                                    exoPlayer.play()
-                                    if (!options.addedAudioUriString.isNullOrBlank() && !showResultPreview) {
-                                        addedAudioPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
-                                        addedAudioPlayer.play()
-                                    }
-                                }
-                            },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) strings.pause else strings.play,
-                                tint = accentText,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                val target = (exoPlayer.currentPosition + 1_000L).coerceAtMost(total)
-                                exoPlayer.seekTo(target)
-                                addedAudioPlayer.seekTo(target)
-                                positionMs = target
-                            },
-                            modifier = Modifier.size(30.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FastForward,
-                                contentDescription = strings.stepForward,
-                                tint = secondaryText,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                        val progressFrac = (positionMs.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                        val trackInactive = if (isAmoledWhite) StudioColors.WhiteSurfaceElevated else StudioColors.StudioSurfaceElevated
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(26.dp)
-                                .pointerInput(total) {
-                                    detectTapGestures { pos ->
-                                        val f = (pos.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                        val seekMs = (f * total).toLong()
-                                        positionMs = seekMs
-                                        exoPlayer.seekTo(seekMs)
-                                        addedAudioPlayer.seekTo(seekMs)
-                                    }
-                                }
-                                .pointerInput(total) {
-                                    detectHorizontalDragGestures { change, _ ->
-                                        change.consume()
-                                        val f = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                        val seekMs = (f * total).toLong()
-                                        positionMs = seekMs
-                                        exoPlayer.seekTo(seekMs)
-                                        addedAudioPlayer.seekTo(seekMs)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
-                                val y = size.height * 0.5f
-                                val pad = 6.dp.toPx()
-                                val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
-                                val thumbX = pad + progressFrac * usableW
-                                val trackH = 3.dp.toPx()
-                                drawLine(trackInactive, Offset(pad, y), Offset(pad + usableW, y), trackH, StrokeCap.Round)
-                                drawLine(accentFill, Offset(pad, y), Offset(thumbX, y), trackH, StrokeCap.Round)
-                                drawCircle(accentFill, 5.5.dp.toPx(), Offset(thumbX, y))
+                PreviewScrubberBar(
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    isPlaying = isPlaying,
+                    isAmoledWhite = isAmoledWhite,
+                    secondaryText = secondaryText,
+                    accentText = accentText,
+                    accentFill = accentFill,
+                    strings = strings,
+                    onStepBack = {
+                        val target = (exoPlayer.currentPosition - 1_000L).coerceAtLeast(0L)
+                        exoPlayer.seekTo(target)
+                        addedAudioPlayer.seekTo(target)
+                        positionMs = target
+                    },
+                    onTogglePlay = {
+                        if (exoPlayer.isPlaying) {
+                            exoPlayer.pause()
+                            addedAudioPlayer.pause()
+                        } else {
+                            exoPlayer.play()
+                            if (!options.addedAudioUriString.isNullOrBlank() && !showResultPreview) {
+                                addedAudioPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
+                                addedAudioPlayer.play()
                             }
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "${formatMs(positionMs)} / ${formatMs(total)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = secondaryText,
-                        )
-                    }
-                }
+                    },
+                    onStepForward = {
+                        val target = (exoPlayer.currentPosition + 1_000L).coerceAtMost(durationMs.coerceAtLeast(1L))
+                        exoPlayer.seekTo(target)
+                        addedAudioPlayer.seekTo(target)
+                        positionMs = target
+                    },
+                    onSeekTo = { seekMs ->
+                        positionMs = seekMs
+                        exoPlayer.seekTo(seekMs)
+                        addedAudioPlayer.seekTo(seekMs)
+                    },
+                )
             }
         }
     }
@@ -990,41 +924,6 @@ private fun OverlayPill(label: String) {
             .border(0.5.dp, StudioColors.StudioBorderSubtle, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
-}
-
-@Composable
-private fun SafeZonesOverlay(platform: PlatformPreset, postFormat: PostFormat) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
-        val stroke = Color(0xAAF5F6F8)
-        when (postFormat) {
-            PostFormat.REEL -> {
-                val (topPct, bottomPct, rightPct) = when (platform) {
-                    PlatformPreset.TIKTOK -> Triple(0.13f, 0.70f, 0.82f)
-                    PlatformPreset.YOUTUBE -> Triple(0.12f, 0.74f, 0.84f)
-                    PlatformPreset.INSTAGRAM, PlatformPreset.FACEBOOK -> Triple(0.14f, 0.72f, 0.84f)
-                }
-                val topSafe = size.height * topPct
-                val bottomSafe = size.height * bottomPct
-                val rightSafe = size.width * rightPct
-                drawLine(stroke, Offset(0f, topSafe), Offset(size.width, topSafe), 2f, pathEffect = dash)
-                drawLine(stroke, Offset(0f, bottomSafe), Offset(size.width, bottomSafe), 2f, pathEffect = dash)
-                drawLine(stroke, Offset(rightSafe, topSafe), Offset(rightSafe, bottomSafe), 2f, pathEffect = dash)
-            }
-            PostFormat.STORY -> {
-                val topSafe = size.height * 0.14f
-                val bottomSafe = size.height * 0.84f
-                drawLine(stroke, Offset(0f, topSafe), Offset(size.width, topSafe), 2f, pathEffect = dash)
-                drawLine(stroke, Offset(0f, bottomSafe), Offset(size.width, bottomSafe), 2f, pathEffect = dash)
-            }
-            PostFormat.ORIGINAL, PostFormat.FEED, PostFormat.LANDSCAPE -> {
-                val insetX = size.width * 0.06f
-                val insetY = size.height * 0.08f
-                drawLine(stroke, Offset(insetX, insetY), Offset(size.width - insetX, insetY), 2f, pathEffect = dash)
-                drawLine(stroke, Offset(insetX, size.height - insetY), Offset(size.width - insetX, size.height - insetY), 2f, pathEffect = dash)
-            }
-        }
-    }
 }
 
 fun formatMs(ms: Long): String {

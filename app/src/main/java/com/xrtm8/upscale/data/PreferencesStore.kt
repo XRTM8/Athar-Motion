@@ -19,6 +19,7 @@ import com.xrtm8.upscale.model.VideoCodecChoice
 import com.xrtm8.upscale.model.VideoMetadata
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 data class SavedProjectSession(
     val uriString: String,
@@ -87,6 +88,15 @@ class PreferencesStore(context: Context) {
             muteAudio = prefs.getBoolean("muteAudio", false),
             audioQuality = enumValueOrDefault(prefs.getString("audioQuality", null), AudioQuality.AAC_192),
             keepHdr = prefs.getBoolean("keepHdr", false),
+            addedAudioUriString = prefs.getString("addedAudioUriString", null)?.takeIf { it.isNotBlank() },
+            addedAudioName = prefs.getString("addedAudioName", null)?.takeIf { it.isNotBlank() },
+            replaceOriginalAudio = prefs.getBoolean("replaceOriginalAudio", false),
+            originalAudioVolume = prefs.getFloat("originalAudioVolume", 1f).coerceIn(0f, 1.5f),
+            addedAudioVolume = prefs.getFloat("addedAudioVolume", 1f).coerceIn(0f, 1.5f),
+            atharProjectTitle = prefs.getString("atharProjectTitle", null)?.takeIf { it.isNotBlank() },
+            atharOverlayPath = prefs.getString("atharOverlayPath", null)
+                ?.takeIf { it.isNotBlank() && File(it).exists() },
+            atharOverlayEnabled = prefs.getBoolean("atharOverlayEnabled", true),
         )
         return if (loadedPreset != EnhancementPreset.CUSTOM) base.withPreset(loadedPreset) else base
     }
@@ -118,6 +128,14 @@ class PreferencesStore(context: Context) {
             putBoolean("muteAudio", options.muteAudio)
             putString("audioQuality", options.audioQuality.name)
             putBoolean("keepHdr", options.keepHdr)
+            putString("addedAudioUriString", options.addedAudioUriString)
+            putString("addedAudioName", options.addedAudioName)
+            putBoolean("replaceOriginalAudio", options.replaceOriginalAudio)
+            putFloat("originalAudioVolume", options.originalAudioVolume)
+            putFloat("addedAudioVolume", options.addedAudioVolume)
+            putString("atharProjectTitle", options.atharProjectTitle)
+            putString("atharOverlayPath", options.atharOverlayPath)
+            putBoolean("atharOverlayEnabled", options.atharOverlayEnabled)
         }
     }
 

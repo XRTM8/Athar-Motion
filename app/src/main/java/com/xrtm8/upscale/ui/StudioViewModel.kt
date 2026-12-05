@@ -733,6 +733,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 AtharProjectBridge.importAtharUri(app, uri)
             }
             result.onSuccess { project ->
+                if (!_uiState.value.isLocked) {
+                    withContext(Dispatchers.IO) {
+                        AtharProjectBridge.cleanupStaleCache(app, setOfNotNull(project.overlayPngPath))
+                    }
+                }
                 updateOptions { current ->
                     AtharProjectBridge.applyToOptions(project, current).copy(
                         atharProjectTitle = project.title,
@@ -780,6 +785,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         trimStartMs = 0L,
                         trimEndMs = meta.durationMs,
                     ).normalizedForPlatform(caps)
+                    prefs.saveOptions(nextOptions)
                     val suggestion = when {
                         profile != null && profile.averageLuma < 0.28f && nextOptions.preset != EnhancementPreset.LOW_LIGHT ->
                             EnhancementPreset.LOW_LIGHT
@@ -839,6 +845,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val app = getApplication<Application>()
 
         viewModelScope.launch {
+            val audioUriStr = state.options.addedAudioUriString
+            if (!state.options.muteAudio && !audioUriStr.isNullOrBlank()) {
+                val audioReadable = withContext(Dispatchers.IO) {
+                    runCatching {
+                        app.contentResolver.openInputStream(audioUriStr.toUri())?.use { true } ?: false
+                    }.getOrDefault(false)
+                }
+                if (!audioReadable) {
+                    clearAddedAudioTrack()
+                    _uiState.update {
+                        it.copy(error = AppError.UnableToPrepareExport("Added audio track is no longer accessible."))
+                    }
+                    return@launch
+                }
+            }
             val caps = withContext(Dispatchers.IO) {
                 MediaInspector.inspectDeviceCapabilities(app)
             }

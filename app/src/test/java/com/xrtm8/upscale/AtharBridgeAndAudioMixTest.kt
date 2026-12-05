@@ -14,6 +14,7 @@ import com.xrtm8.upscale.model.PostFormat
 import com.xrtm8.upscale.model.VideoMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -84,5 +85,26 @@ class AtharBridgeAndAudioMixTest {
         assertFalse(plan.muteAudio)
         assertEquals("content://media/external/audio/media/9", plan.addedAudioUriString)
         assertTrue(plan.replaceOriginalAudio)
+    }
+
+    @Test
+    fun loadOverlayBitmapReturnsNullForMissingOrBlankPath() {
+        assertNull(AtharProjectBridge.loadOverlayBitmap(null))
+        assertNull(AtharProjectBridge.loadOverlayBitmap(""))
+        assertNull(AtharProjectBridge.loadOverlayBitmap("Z:/definitely/does/not/exist/overlay.png"))
+    }
+
+    @Test
+    fun volumeAudioProcessorClampsGainAboveOneWithoutWraparound() {
+        val processor = VolumeAudioProcessor(gain = 1.5f)
+        processor.configure(AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+        val buf = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN)
+        buf.putShort(30_000)
+        buf.putShort(-30_000)
+        buf.flip()
+        processor.queueInput(buf)
+        val out = processor.getOutput().order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(Short.MAX_VALUE.toInt(), out.getShort().toInt())
+        assertEquals(Short.MIN_VALUE.toInt(), out.getShort().toInt())
     }
 }

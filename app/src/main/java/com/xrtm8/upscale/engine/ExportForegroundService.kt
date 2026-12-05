@@ -14,17 +14,11 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import androidx.core.net.toUri
-import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
-import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.EditedMediaItemSequence
-import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -323,67 +317,11 @@ class ExportForegroundService : Service() {
             })
             .build()
 
-        val mediaItemBuilder = MediaItem.Builder().setUri(request.source.uriString.toUri())
-        if (request.plan.trimStartMs > 0L || request.plan.trimEndMs < request.source.durationMs) {
-            mediaItemBuilder.setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(request.plan.trimStartMs)
-                    .setEndPositionMs(request.plan.trimEndMs)
-                    .build(),
-            )
-        }
-
-        val sourceAudioProcessors = mutableListOf<AudioProcessor>()
-        if (!request.plan.muteAudio && !request.plan.replaceOriginalAudio) {
-            if (kotlin.math.abs(request.plan.originalAudioVolume - 1.0f) > 0.02f) {
-                sourceAudioProcessors += VolumeAudioProcessor(request.plan.originalAudioVolume)
-            }
-            if (request.plan.audioNormalize && request.plan.addedAudioUriString == null) {
-                sourceAudioProcessors += AudioEnhancerProcessor()
-            }
-        }
-
-        val videoEffects = VideoEffectsFactory.buildExportEffects(request.plan, request.options)
-        val removeVideoAudio = request.plan.muteAudio || request.plan.replaceOriginalAudio
-        val editedItem = EditedMediaItem.Builder(mediaItemBuilder.build())
-            .setRemoveAudio(removeVideoAudio)
-            .setEffects(Effects(sourceAudioProcessors, videoEffects))
-            .build()
-
-        val sequences = mutableListOf(
-            EditedMediaItemSequence.Builder(listOf(editedItem)).build(),
+        val composition = ExportCompositionFactory.buildComposition(
+            source = request.source,
+            plan = request.plan,
+            options = request.options,
         )
-        val addedAudioUri = request.plan.addedAudioUriString
-        if (!request.plan.muteAudio && !addedAudioUri.isNullOrBlank()) {
-            val audioClipItem = MediaItem.Builder()
-                .setUri(addedAudioUri.toUri())
-                .setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(0L)
-                        .setEndPositionMs(request.plan.effectiveDurationMs)
-                        .build(),
-                )
-                .build()
-            val addedProcessors = mutableListOf<AudioProcessor>(
-                VolumeAudioProcessor(request.plan.addedAudioVolume),
-            )
-            if (request.plan.audioNormalize) {
-                addedProcessors += AudioEnhancerProcessor()
-            }
-            val editedAudio = EditedMediaItem.Builder(audioClipItem)
-                .setRemoveVideo(true)
-                .setEffects(Effects(addedProcessors, emptyList()))
-                .build()
-            sequences += EditedMediaItemSequence.Builder(listOf(editedAudio))
-                .setIsLooping(true)
-                .build()
-        }
-
-        val composition = Composition.Builder(sequences).apply {
-            if (request.plan.toneMapHdrToSdr) {
-                setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
-            }
-        }.build()
 
         try {
             transformer = activeTransformer
