@@ -290,11 +290,15 @@ object AtharProjectBridge {
                 zip.closeEntry()
 
                 if (options.textLayers.isNotEmpty()) {
+                    val (exportW, exportH) = com.xrtm8.atharmotion.model.ExportPlanCalculator.targetDimensions(
+                        format = options.postFormat,
+                        resolution = com.xrtm8.atharmotion.model.OutputResolution.FHD_1080P,
+                    )
                     val overlayBmp = TextOverlayRenderer.renderFrameBitmap(
                         context = context,
                         layers = options.textLayers,
-                        width = 1080,
-                        height = 1920,
+                        width = exportW,
+                        height = exportH,
                         positionMs = 0L,
                     )
                     try {

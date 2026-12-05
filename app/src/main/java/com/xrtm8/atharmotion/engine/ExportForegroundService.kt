@@ -29,7 +29,9 @@ import com.xrtm8.atharmotion.R
 import com.xrtm8.atharmotion.UpscaleApp
 import com.xrtm8.atharmotion.data.PreferencesStore
 import com.xrtm8.atharmotion.model.AppError
+import com.xrtm8.atharmotion.model.AppLanguage
 import com.xrtm8.atharmotion.model.BatchItemStatus
+import com.xrtm8.atharmotion.model.DeviceCapabilities
 import com.xrtm8.atharmotion.model.ExportOptions
 import com.xrtm8.atharmotion.model.ExportPlan
 import com.xrtm8.atharmotion.model.ExportPlanCalculator
@@ -49,6 +51,7 @@ class ExportForegroundService : Service() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val cancelled = AtomicBoolean(false)
     private val finalizing = AtomicBoolean(false)
+    private val activeSession = AtomicBoolean(false)
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var transformer: Transformer? = null
@@ -60,6 +63,10 @@ class ExportForegroundService : Service() {
     private var batchMode = false
     private var batchTotalCount = 0
     private var batchCompletedOrProcessed = 0
+    @Volatile
+    private var cachedLanguage: AppLanguage = AppLanguage.AR
+    @Volatile
+    private var cachedBatchCaps: DeviceCapabilities? = null
 
     private val progressPoller = object : Runnable {
         override fun run() {
@@ -96,12 +103,14 @@ class ExportForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START_JOB -> {
-                if (transformer != null || finalizing.get()) {
+                val jobId = intent.getStringExtra(EXTRA_JOB_ID)
+                if (!activeSession.compareAndSet(false, true)) {
+                    jobId?.let { ExportRepository.takeSingleJob(it) }
                     return START_NOT_STICKY
                 }
-                val jobId = intent.getStringExtra(EXTRA_JOB_ID)
                 val request = jobId?.let { ExportRepository.takeSingleJob(it) }
                 if (request == null) {
+                    activeSession.set(false)
                     startForegroundInternal(buildNotification(0, "", 0, 0))
                     stopSelf()
                     return START_NOT_STICKY
@@ -109,6 +118,7 @@ class ExportForegroundService : Service() {
                 batchMode = false
                 batchTotalCount = 0
                 batchCompletedOrProcessed = 0
+                cachedBatchCaps = null
                 cancelled.set(false)
                 finalizing.set(false)
                 acquireWakeLock()
@@ -117,14 +127,16 @@ class ExportForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START_BATCH -> {
-                if (transformer != null || finalizing.get()) {
+                if (!activeSession.compareAndSet(false, true)) {
                     return START_NOT_STICKY
                 }
                 cancelled.set(false)
                 finalizing.set(false)
+                cachedBatchCaps = null
                 ExportRepository.initFromPrefs(applicationContext)
                 val queuedCount = ExportRepository.batchQueue.value.count { it.status == BatchItemStatus.QUEUED }
                 if (queuedCount == 0) {
+                    activeSession.set(false)
                     startForegroundInternal(buildNotification(0, "", 0, 0))
                     ExportRepository.setBatchRunning(false)
                     stopSelf()
@@ -156,11 +168,16 @@ class ExportForegroundService : Service() {
             ExportRepository.markPendingBatchCancelled(applicationContext)
             ExportRepository.setBatchRunning(false)
         }
-        failExport(AppError.ExportTimedOut)
+        // If finalizeExport is actively reading tempFile on ioExecutor, let its completion handler
+        // clean up tempFile and stop the service instead of deleting tempFile out from under it.
+        if (!finalizing.get()) {
+            failExport(AppError.ExportTimedOut)
+        }
     }
 
     private fun startForegroundInternal(notification: Notification) {
-        UpscaleApp.syncNotificationChannel(applicationContext, PreferencesStore(this).loadLanguage())
+        cachedLanguage = PreferencesStore(this).loadLanguage()
+        UpscaleApp.syncNotificationChannel(applicationContext, cachedLanguage)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -185,18 +202,22 @@ class ExportForegroundService : Service() {
 
         batchCompletedOrProcessed += 1
         val currentIndex = batchCompletedOrProcessed.coerceAtMost(batchTotalCount)
-        val baseOptions = ExportRepository.getActiveBatchOptions() ?: PreferencesStore(this).loadOptions()
+        val baseOptions = ExportRepository.getActiveBatchOptions()
 
         ioExecutor.execute {
-            val caps = MediaInspector.inspectDeviceCapabilities(applicationContext)
-            val itemBase = nextItem.presetOverride?.let { baseOptions.withPreset(it) } ?: baseOptions
+            val resolvedBaseOptions = baseOptions ?: PreferencesStore(applicationContext).loadOptions()
+            val caps = cachedBatchCaps ?: MediaInspector.inspectDeviceCapabilities(applicationContext).also {
+                cachedBatchCaps = it
+            }
+            val itemBase = nextItem.presetOverride?.let { resolvedBaseOptions.withPreset(it) } ?: resolvedBaseOptions
+            val defaultTrimEnd = itemBase.trimEndMs?.takeIf { it > 0L } ?: nextItem.metadata.durationMs
             val itemOptions = itemBase.copy(
                 postFormat = nextItem.postFormatOverride ?: itemBase.postFormat,
-                cropOffsetX = nextItem.cropOffsetXOverride ?: 0f,
-                cropOffsetY = nextItem.cropOffsetYOverride ?: 0f,
-                rotationDegrees = nextItem.rotationDegreesOverride ?: 0,
-                trimStartMs = nextItem.trimStartMsOverride ?: 0L,
-                trimEndMs = nextItem.trimEndMsOverride ?: nextItem.metadata.durationMs,
+                cropOffsetX = nextItem.cropOffsetXOverride ?: itemBase.cropOffsetX,
+                cropOffsetY = nextItem.cropOffsetYOverride ?: itemBase.cropOffsetY,
+                rotationDegrees = nextItem.rotationDegreesOverride ?: itemBase.rotationDegrees,
+                trimStartMs = nextItem.trimStartMsOverride ?: itemBase.trimStartMs,
+                trimEndMs = nextItem.trimEndMsOverride ?: defaultTrimEnd,
             ).normalizedForPlatform(caps)
 
             val planResult = ExportPlanCalculator.buildPlan(nextItem.metadata, itemOptions, caps)
@@ -208,7 +229,7 @@ class ExportForegroundService : Service() {
                 planResult.onFailure { err ->
                     val appError = (err as? LocalizedExportException)?.appError
                         ?: AppError.UnableToPrepareExport(err.message)
-                    val localized = stringsFor(PreferencesStore(this).loadLanguage()).formatError(appError)
+                    val localized = stringsFor(cachedLanguage).formatError(appError)
                     ExportRepository.updateBatchQueue(applicationContext) { list ->
                         list.map {
                             if (it.id == nextItem.id) {
@@ -432,7 +453,7 @@ class ExportForegroundService : Service() {
         tempFile?.delete()
         tempFile = null
         if (request.batchItemId != null) {
-            val localized = stringsFor(PreferencesStore(this).loadLanguage()).formatError(error)
+            val localized = stringsFor(cachedLanguage).formatError(error)
             ExportRepository.updateBatchQueue(applicationContext) { list ->
                 list.map {
                     if (it.id == request.batchItemId) {
@@ -488,6 +509,8 @@ class ExportForegroundService : Service() {
 
     private fun stopForegroundAndSelf() {
         activeRequest = null
+        cachedBatchCaps = null
+        activeSession.set(false)
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -529,7 +552,7 @@ class ExportForegroundService : Service() {
         batchIndex: Int,
         batchTotal: Int,
     ): Notification {
-        val strings = stringsFor(PreferencesStore(this).loadLanguage())
+        val strings = stringsFor(cachedLanguage)
         val openAppIntent = PendingIntent.getActivity(
             this,
             0,
@@ -558,9 +581,13 @@ class ExportForegroundService : Service() {
 
     override fun onDestroy() {
         cancelled.set(true)
+        activeSession.set(false)
+        cachedBatchCaps = null
         handler.removeCallbacks(progressPoller)
         runCatching { transformer?.cancel() }
         transformer = null
+        runCatching { tempFile?.delete() }
+        tempFile = null
         releaseWakeLock()
         ioExecutor.shutdownNow()
         super.onDestroy()
@@ -614,6 +641,7 @@ class ExportForegroundService : Service() {
         }
 
         fun cancelPendingIfPreparing() {
+            ExportRepository.clearPendingSingleJobs()
             ExportRepository.setState(ExportState.Cancelled)
         }
     }

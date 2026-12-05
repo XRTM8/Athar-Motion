@@ -117,8 +117,16 @@ object MediaInspector {
             tracks.firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true },
         ) { "No supported video track was found." }
 
-        val width = video.getInteger(MediaFormat.KEY_WIDTH)
-        val height = video.getInteger(MediaFormat.KEY_HEIGHT)
+        val width = if (video.containsKey(MediaFormat.KEY_WIDTH)) {
+            video.getInteger(MediaFormat.KEY_WIDTH)
+        } else {
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+        }
+        val height = if (video.containsKey(MediaFormat.KEY_HEIGHT)) {
+            video.getInteger(MediaFormat.KEY_HEIGHT)
+        } else {
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+        }
         val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
             ?.toIntOrNull() ?: 0
         val rotated = rotation % 180 != 0

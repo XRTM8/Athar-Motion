@@ -15,10 +15,14 @@ import com.xrtm8.atharmotion.model.ExportPlan
 import com.xrtm8.atharmotion.model.ExportState
 import com.xrtm8.atharmotion.model.LocalizedExportException
 import com.xrtm8.atharmotion.model.VideoMetadata
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -46,6 +50,11 @@ object ExportRepository {
     val isBatchRunning: StateFlow<Boolean> = _isBatchRunning.asStateFlow()
 
     private val pendingSingleJobs = ConcurrentHashMap<String, ActiveExportRequest>()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val prefsLock = Any()
+
+    @Volatile
+    private var prefsInitialized = false
 
     @Volatile
     private var activeBatchOptions: ExportOptions? = null
@@ -54,8 +63,14 @@ object ExportRepository {
     private var activeCancelCallback: (() -> Unit)? = null
 
     fun initFromPrefs(context: Context) {
-        if (_batchQueue.value.isEmpty()) {
-            _batchQueue.value = PreferencesStore(context).loadBatchQueue()
+        if (prefsInitialized) return
+        synchronized(prefsLock) {
+            if (!prefsInitialized) {
+                if (_batchQueue.value.isEmpty()) {
+                    _batchQueue.value = PreferencesStore(context).loadBatchQueue()
+                }
+                prefsInitialized = true
+            }
         }
     }
 
@@ -73,6 +88,10 @@ object ExportRepository {
 
     fun takeSingleJob(jobId: String): ActiveExportRequest? = pendingSingleJobs.remove(jobId)
 
+    fun clearPendingSingleJobs() {
+        pendingSingleJobs.clear()
+    }
+
     fun setActiveBatchOptions(options: ExportOptions?) {
         activeBatchOptions = options
     }
@@ -80,10 +99,13 @@ object ExportRepository {
     fun getActiveBatchOptions(): ExportOptions? = activeBatchOptions
 
     fun updateBatchQueue(context: Context, transform: (List<BatchQueueItem>) -> List<BatchQueueItem>) {
+        var snapshot: List<BatchQueueItem> = emptyList()
         _batchQueue.update { current ->
-            val updated = transform(current)
-            PreferencesStore(context).saveBatchQueue(updated)
-            updated
+            transform(current).also { snapshot = it }
+        }
+        val appContext = context.applicationContext
+        ioScope.launch {
+            PreferencesStore(appContext).saveBatchQueue(snapshot)
         }
     }
 
@@ -103,7 +125,7 @@ object ExportRepository {
     }
 
     fun cleanupStaleCache(context: Context) {
-        val cutoff = System.currentTimeMillis() - 12L * 3600L * 1000L
+        val cutoff = System.currentTimeMillis() - 60L * 60L * 1000L
         val dir = File(context.cacheDir, "upscale-exports")
         if (!dir.exists()) return
         dir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
@@ -131,7 +153,11 @@ object ExportRepository {
                 "Encoder returned ${info.displayWidth}x${info.displayHeight} instead of ${plan.targetWidth}x${plan.targetHeight}.",
             )
         }
-        val toleranceMs = maxOf(600L, (3_000.0 / info.frameRate).toLong())
+        val toleranceMs = maxOf(
+            2_500L,
+            (plan.effectiveDurationMs * 0.08).toLong(),
+            (6_000.0 / info.frameRate.coerceAtLeast(1.0)).toLong(),
+        )
         if (abs(info.durationMs - plan.effectiveDurationMs) > toleranceMs) {
             throw LocalizedExportException(
                 AppError.ExportDurationMismatch,

@@ -20,7 +20,7 @@ class AudioEnhancerProcessor(
     private val enabledProvider: () -> Boolean = { true },
 ) : BaseAudioProcessor() {
 
-    private var rmsEnvelope = 0.1f
+    private var rmsEnvelope = 0.2f
     private var currentGain = 1.0f
     private var hpAlpha = 0.988f
     private var prevIn = FloatArray(0)
@@ -38,7 +38,7 @@ class AudioEnhancerProcessor(
         hpAlpha = (rc / (rc + dt)).toFloat().coerceIn(0.80f, 0.999f)
         prevIn = FloatArray(inputAudioFormat.channelCount)
         prevOut = FloatArray(inputAudioFormat.channelCount)
-        clarityEnhancer.configure(inputAudioFormat.sampleRate)
+        clarityEnhancer.configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
         return inputAudioFormat
     }
 
@@ -89,7 +89,14 @@ class AudioEnhancerProcessor(
             val desiredGain = if (rmsEnvelope < noiseFloor) {
                 0.75f
             } else {
-                (targetRms / rmsEnvelope.coerceAtLeast(0.02f)).coerceIn(0.65f, maxBoost)
+                val activeGain = (targetRms / rmsEnvelope.coerceAtLeast(0.02f)).coerceIn(0.65f, maxBoost)
+                val kneeEnd = noiseFloor * 4f
+                if (rmsEnvelope < kneeEnd) {
+                    val t = ((rmsEnvelope - noiseFloor) / (kneeEnd - noiseFloor)).coerceIn(0f, 1f)
+                    0.75f + (activeGain - 0.75f) * t
+                } else {
+                    activeGain
+                }
             }
             val coeff = if (desiredGain < currentGain) gainAttack else gainRelease
             currentGain += (desiredGain - currentGain) * coeff
@@ -112,7 +119,7 @@ class AudioEnhancerProcessor(
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onFlush() {
-        rmsEnvelope = 0.1f
+        rmsEnvelope = 0.2f
         currentGain = 1.0f
         prevIn.fill(0f)
         prevOut.fill(0f)
@@ -120,10 +127,11 @@ class AudioEnhancerProcessor(
     }
 
     override fun onReset() {
-        rmsEnvelope = 0.1f
+        rmsEnvelope = 0.2f
         currentGain = 1.0f
         prevIn = FloatArray(0)
         prevOut = FloatArray(0)
+        filteredFrame = FloatArray(0)
         clarityEnhancer.reset()
     }
 

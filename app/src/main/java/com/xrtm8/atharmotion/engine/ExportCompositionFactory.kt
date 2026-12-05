@@ -30,10 +30,10 @@ object ExportCompositionFactory {
         options: ExportOptions,
     ): Composition {
         val mediaItemBuilder = MediaItem.Builder().setUri(source.uriString.toUri())
-        if (plan.trimStartMs > 0L || plan.trimEndMs < source.durationMs) {
+        if (plan.trimStartMs < plan.trimEndMs && (plan.trimStartMs > 0L || plan.trimEndMs < source.durationMs)) {
             mediaItemBuilder.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(plan.trimStartMs)
+                    .setStartPositionMs(plan.trimStartMs.coerceAtLeast(0L))
                     .setEndPositionMs(plan.trimEndMs)
                     .build(),
             )
@@ -97,47 +97,41 @@ object ExportCompositionFactory {
                     runCatching { retriever.release() }
                 }
             }.getOrDefault(0L)
-            val rawStart = plan.addedAudioStartMs.coerceAtLeast(0L)
-            val audioStart = if (actualAudioDurMs > 0L) {
-                rawStart.coerceIn(0L, (actualAudioDurMs - 200L).coerceAtLeast(0L))
-            } else {
-                rawStart
-            }
-            val availDur = if (actualAudioDurMs > 0L) {
-                (actualAudioDurMs - audioStart).coerceAtLeast(200L)
-            } else {
-                plan.effectiveDurationMs
-            }
-            val clipDur = minOf(plan.effectiveDurationMs, availDur)
-            val willLoop = actualAudioDurMs > 0L && availDur < plan.effectiveDurationMs
-            val audioClipItem = MediaItem.Builder()
-                .setUri(addedAudioUri.toUri())
-                .setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(audioStart)
-                        .setEndPositionMs(audioStart + clipDur)
-                        .build(),
+            if (actualAudioDurMs > 0L) {
+                val rawStart = plan.addedAudioStartMs.coerceAtLeast(0L)
+                val maxStart = (actualAudioDurMs - 200L).coerceAtLeast(0L)
+                val audioStart = rawStart.coerceIn(0L, maxStart)
+                val availDur = (actualAudioDurMs - audioStart).coerceAtLeast(1L)
+                val clipDur = minOf(plan.effectiveDurationMs, availDur)
+                val willLoop = availDur < plan.effectiveDurationMs
+                val audioClipItem = MediaItem.Builder()
+                    .setUri(addedAudioUri.toUri())
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(audioStart)
+                            .setEndPositionMs(audioStart + clipDur)
+                            .build(),
+                    )
+                    .build()
+                val addedProcessors = mutableListOf<AudioProcessor>(
+                    VolumeAudioProcessor(plan.addedAudioVolume),
+                    FadeAudioProcessor(
+                        fadeInMs = 300L,
+                        fadeOutMs = if (willLoop) 0L else 300L,
+                        totalDurationMs = clipDur,
+                    ),
                 )
-                .build()
-            val addedProcessors = mutableListOf<AudioProcessor>(
-                VolumeAudioProcessor(plan.addedAudioVolume),
-                FadeAudioProcessor(
-                    fadeInMs = 300L,
-                    fadeOutMs = if (willLoop) 0L else 300L,
-                    totalDurationMs = clipDur,
-                ),
-            )
-            if (plan.audioNormalize) {
-                addedProcessors += AudioEnhancerProcessor()
+                val editedAudio = EditedMediaItem.Builder(audioClipItem)
+                    .setRemoveVideo(true)
+                    .setEffects(Effects(addedProcessors, emptyList()))
+                    .build()
+                val seqBuilder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+                    .addItem(editedAudio)
+                if (willLoop) {
+                    seqBuilder.setIsLooping(true)
+                }
+                sequences += seqBuilder.build()
             }
-            val editedAudio = EditedMediaItem.Builder(audioClipItem)
-                .setRemoveVideo(true)
-                .setEffects(Effects(addedProcessors, emptyList()))
-                .build()
-            sequences += EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
-                .addItem(editedAudio)
-                .setIsLooping(true)
-                .build()
         }
 
         return Composition.Builder(sequences).apply {

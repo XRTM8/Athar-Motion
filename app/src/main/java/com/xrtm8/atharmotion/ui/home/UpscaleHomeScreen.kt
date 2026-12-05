@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Layers
@@ -115,6 +116,7 @@ fun UpscaleHomeScreen(
     onImportRecent: (RecentExportItem) -> Unit,
     onDeleteRecent: (RecentExportItem) -> Unit,
     onOpenSavedProject: (SavedProjectEntry) -> Unit = {},
+    onDismissError: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -145,7 +147,7 @@ fun UpscaleHomeScreen(
             contentPadding = PaddingValues(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // 1. Update Notice Banner
+            // 1. Update Notice Banner & Error / Importing Feedback
             item {
                 AnimatedVisibility(visible = state.updateBannerVisible) {
                     UpdateNoticeStrip(
@@ -155,6 +157,39 @@ fun UpscaleHomeScreen(
                         onInstall = onInstallUpdate,
                         onDismiss = onDismissUpdateBanner,
                     )
+                }
+                if (state.isImporting) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = palette.accentFill,
+                        trackColor = palette.elevated,
+                    )
+                }
+                state.error?.let { err ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .border(0.5.dp, palette.danger.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = strings.formatError(err),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StudioColors.PureWhite,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onDismissError, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = strings.close, tint = StudioColors.PureWhite, modifier = Modifier.size(16.dp))
+                        }
+                    }
                 }
             }
 
@@ -167,11 +202,11 @@ fun UpscaleHomeScreen(
                 ) {
                     Column {
                         Text(
-                            text = "ATHAR MOTION",
+                            text = if (strings.isArabic) "أثر موشن" else "ATHAR MOTION",
                             color = palette.textPrimary,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
+                            letterSpacing = if (strings.isArabic) 0.sp else 1.2.sp,
                         )
                         Text(
                             text = strings.studioTitle,
@@ -453,17 +488,22 @@ fun UpscaleHomeScreen(
 
                         val quickFormats = ExportOptions.allowedFormats(state.options.platform)
                             .filter { it != PostFormat.STORY }
+                        val normalizedFormat = if (state.options.postFormat == PostFormat.STORY) {
+                            PostFormat.REEL
+                        } else {
+                            state.options.postFormat
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             quickFormats.forEach { fmt ->
-                                val selected = state.options.postFormat == fmt
+                                val selected = normalizedFormat == fmt
                                 val label = when (fmt) {
                                     PostFormat.ORIGINAL -> strings.originalFormat
-                                    PostFormat.REEL -> "\u20669:16\u2069"
-                                    PostFormat.FEED -> "\u20664:5\u2069"
-                                    PostFormat.LANDSCAPE -> "\u206616:9\u2069"
+                                    PostFormat.REEL -> if (strings.isArabic) "ستوري 9:16" else "9:16"
+                                    PostFormat.FEED -> if (strings.isArabic) "بورتريه 4:5" else "4:5"
+                                    PostFormat.LANDSCAPE -> if (strings.isArabic) "عرضي 16:9" else "16:9"
                                     PostFormat.STORY -> strings.story
                                 }
                                 Box(
@@ -476,15 +516,17 @@ fun UpscaleHomeScreen(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSelectFormat(fmt)
                                         }
-                                        .padding(vertical = 8.dp),
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = label,
                                         color = if (selected) StudioColors.PureWhite else palette.textPrimary,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 10.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -738,14 +780,14 @@ private fun RecentVideoGridCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            IconButton(onClick = onOpen, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = strings.openInGallery, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onOpen, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = strings.openInGallery, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Rounded.Share, contentDescription = strings.shareVideo, tint = palette.accentInk, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onShare, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Rounded.Share, contentDescription = strings.shareVideo, tint = palette.accentInk, modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = strings.deleteExport, tint = palette.danger, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = strings.deleteExport, tint = palette.danger, modifier = Modifier.size(18.dp))
             }
         }
     }

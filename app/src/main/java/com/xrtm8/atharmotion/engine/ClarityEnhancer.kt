@@ -11,6 +11,9 @@ import kotlin.math.abs
 class ClarityEnhancer(initialStrength: Int = 60) {
 
     var strength: Int = initialStrength.coerceIn(0, 100)
+        set(value) {
+            field = value.coerceIn(0, 100)
+        }
 
     private var sampleRateHz: Int = 44_100
     private var deHarshFilters = Array(2) { Biquad() }
@@ -20,8 +23,10 @@ class ClarityEnhancer(initialStrength: Int = 60) {
     fun configure(sampleRate: Int, channelCount: Int = 2) {
         val targetChannels = channelCount.coerceAtLeast(2)
         if (targetChannels > deHarshFilters.size) {
-            deHarshFilters = Array(targetChannels) { Biquad() }
-            airFilters = Array(targetChannels) { Biquad() }
+            val oldDeHarsh = deHarshFilters
+            val oldAir = airFilters
+            deHarshFilters = Array(targetChannels) { idx -> if (idx < oldDeHarsh.size) oldDeHarsh[idx] else Biquad() }
+            airFilters = Array(targetChannels) { idx -> if (idx < oldAir.size) oldAir[idx] else Biquad() }
         }
         if (sampleRate > 0) {
             sampleRateHz = sampleRate

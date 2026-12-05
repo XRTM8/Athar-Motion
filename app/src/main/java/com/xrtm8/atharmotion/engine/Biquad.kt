@@ -20,12 +20,13 @@ class Biquad {
     private var z2 = 0f
 
     fun configurePeaking(sampleRateHz: Int, centreHz: Float, gainDb: Float, q: Float) {
-        if (sampleRateHz <= 0 || centreHz >= sampleRateHz * 0.45f) {
+        if (sampleRateHz <= 0 || q <= 0f) {
             configureGain(0f)
             return
         }
+        val safeCentreHz = centreHz.coerceIn(20f, sampleRateHz * 0.45f)
         val amp = 10f.pow(gainDb / 40f)
-        val omega = 2.0 * Math.PI * centreHz / sampleRateHz
+        val omega = 2.0 * Math.PI * safeCentreHz / sampleRateHz
         val sinOmega = sin(omega).toFloat()
         val cosOmega = cos(omega).toFloat()
         val alpha = sinOmega / (2f * q)

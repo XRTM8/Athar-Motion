@@ -58,6 +58,7 @@ internal class BatchQueueController(
 
     fun addCurrentVideoToBatch() {
         val state = uiState.value
+        if (state.isLocked || state.isBatchRunning) return
         val source = state.source ?: return
         val opts = state.options
         val item = BatchQueueItem(
@@ -138,8 +139,7 @@ internal class BatchQueueController(
             )
         }
         ExportRepository.updateBatchQueue(app) { current ->
-            val kept = current.filter { it.status == BatchItemStatus.QUEUED }
-            kept + bundleItems
+            current + bundleItems
         }
         uiState.update { it.copy(activeSheet = StudioSheet.NONE, showResultPreview = false, error = null) }
         ExportForegroundService.startBatch(app, state.options)

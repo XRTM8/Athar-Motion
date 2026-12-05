@@ -699,12 +699,12 @@ object ExportPlanCalculator {
                         w to h
                     }
                 } else {
-                    shortEdge to (shortEdge * 16 / 9)
+                    shortEdge to ((shortEdge * 16 / 9) and -2)
                 }
             }
-            PostFormat.REEL, PostFormat.STORY -> shortEdge to (shortEdge * 16 / 9)
+            PostFormat.REEL, PostFormat.STORY -> shortEdge to ((shortEdge * 16 / 9) and -2)
             PostFormat.FEED -> shortEdge to ((shortEdge * 5f / 4f).roundToInt() and -2)
-            PostFormat.LANDSCAPE -> (shortEdge * 16 / 9) to shortEdge
+            PostFormat.LANDSCAPE -> ((shortEdge * 16 / 9) and -2) to shortEdge
         }
     }
 

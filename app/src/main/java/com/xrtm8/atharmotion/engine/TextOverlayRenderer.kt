@@ -29,10 +29,10 @@ object TextOverlayRenderer {
     ): Bitmap {
         val safeW = width.coerceAtLeast(2)
         val safeH = height.coerceAtLeast(2)
+        val visible = layers.filter { it.isVisibleAt(positionMs) }
+        if (visible.isEmpty()) return createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         val bitmap = createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val visible = layers.filter { it.isVisibleAt(positionMs) }
-        if (visible.isEmpty()) return bitmap
 
         val shortEdge = minOf(safeW, safeH).toFloat()
         val densityScale = shortEdge / 360f

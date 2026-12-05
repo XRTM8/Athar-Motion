@@ -447,25 +447,31 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             flutedGlassStrength = opts.flutedGlassStrength,
             splitToneWarmth = opts.splitToneWarmth,
         )
-        _uiState.update { state ->
-            val next = (listOf(preset) + state.customPresets).take(12)
-            prefs.saveCustomPresets(next)
-            val nextOpts = state.options.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = presetId)
-            prefs.saveOptions(nextOpts)
-            state.copy(customPresets = next, options = nextOpts)
+        synchronized(optionsLock) {
+            _uiState.update { state ->
+                val next = (listOf(preset) + state.customPresets).take(12)
+                prefs.saveCustomPresets(next)
+                val nextOpts = state.options.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = presetId)
+                prefs.saveOptions(nextOpts)
+                syncShaderParams(nextOpts, state.splitCompareEnabled, state.splitPosition, state.showResultPreview, state.isHoldComparingOriginal, state.simulateCompression)
+                state.copy(customPresets = next, options = nextOpts)
+            }
         }
     }
 
     fun deleteCustomPreset(id: String) {
-        _uiState.update { state ->
-            val next = state.customPresets.filterNot { it.id == id }
-            prefs.saveCustomPresets(next)
-            val nextOpts = if (state.options.activeCustomPresetId == id) {
-                state.options.copy(activeCustomPresetId = null).also { prefs.saveOptions(it) }
-            } else {
-                state.options
+        synchronized(optionsLock) {
+            _uiState.update { state ->
+                val next = state.customPresets.filterNot { it.id == id }
+                prefs.saveCustomPresets(next)
+                val nextOpts = if (state.options.activeCustomPresetId == id) {
+                    state.options.copy(activeCustomPresetId = null).also { prefs.saveOptions(it) }
+                } else {
+                    state.options
+                }
+                syncShaderParams(nextOpts, state.splitCompareEnabled, state.splitPosition, state.showResultPreview, state.isHoldComparingOriginal, state.simulateCompression)
+                state.copy(customPresets = next, options = nextOpts)
             }
-            state.copy(customPresets = next, options = nextOpts)
         }
     }
 
@@ -680,7 +686,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }.onFailure { err ->
-                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: "Unable to import font.")) }
+                val isAr = _uiState.value.language.isRtl
+                val fallback = if (isAr) "تعذر استيراد الخط." else "Unable to import font."
+                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: fallback)) }
             }
         }
     }
@@ -694,7 +702,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 AtharProjectBridge.exportToAtharUri(app, state.options, title, destUri)
             }
             res.onFailure { err ->
-                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: "Failed to export .athar.")) }
+                val isAr = _uiState.value.language.isRtl
+                val fallback = if (isAr) "فشل تصدير ملف .athar." else "Failed to export .athar."
+                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: fallback)) }
             }
         }
     }
@@ -766,6 +776,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 AtharProjectBridge.importAtharUri(app, uri)
             }
             result.onSuccess { project ->
+                if (fromExternalIntent) {
+                    pendingExternalAthar.set(false)
+                }
                 if (_uiState.value.isLocked) return@onSuccess
                 withContext(Dispatchers.IO) {
                     AtharProjectBridge.cleanupStaleCache(app, setOfNotNull(project.overlayPngPath))
@@ -804,12 +817,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 if (fromExternalIntent) {
                     pendingExternalAthar.set(false)
                 }
-                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: "Invalid .athar file.")) }
+                val isAr = _uiState.value.language.isRtl
+                val fallback = if (isAr) "ملف .athar غير صالح." else "Invalid .athar file."
+                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: fallback)) }
             }
         }
     }
 
-    fun importVideo(uri: Uri) {
+    fun openSavedProject(entry: SavedProjectEntry) {
+        if (_uiState.value.isLocked) return
+        importVideo(entry.uriString.toUri(), initialPostFormat = entry.postFormat, initialPreset = entry.preset)
+    }
+
+    fun importVideo(
+        uri: Uri,
+        initialPostFormat: PostFormat? = null,
+        initialPreset: EnhancementPreset? = null,
+    ) {
         if (_uiState.value.isLocked) return
         pendingExternalAthar.set(false)
         val app = getApplication<Application>()
@@ -839,13 +863,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     redoStack.clear()
                 }
                 _uiState.update { state ->
-                    val nextOptions = state.options.copy(
+                    val base = initialPreset?.let { state.options.withPreset(it) } ?: state.options
+                    val nextOptions = base.copy(
+                        postFormat = initialPostFormat ?: base.postFormat,
                         cropOffsetX = 0f,
                         cropOffsetY = 0f,
                         rotationDegrees = 0,
                         flipHorizontal = false,
                         trimStartMs = 0L,
                         trimEndMs = meta.durationMs,
+                        playbackSpeed = 1.0f,
+                        cinemaMaskMode = com.xrtm8.atharmotion.model.CinemaMaskMode.NONE,
+                        gradientScrimStrength = 0f,
+                        textLayers = emptyList(),
                         addedAudioUriString = null,
                         addedAudioName = null,
                         addedAudioStartMs = 0L,

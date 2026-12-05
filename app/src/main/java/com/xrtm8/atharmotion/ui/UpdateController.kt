@@ -7,6 +7,7 @@ import com.xrtm8.atharmotion.engine.AppUpdater
 import com.xrtm8.atharmotion.engine.UpdateStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +25,7 @@ internal class UpdateController(
 ) {
     private val downloadCancelled = AtomicBoolean(false)
     private val checkInFlight = AtomicBoolean(false)
+    private var downloadJob: Job? = null
 
     fun checkForUpdates(manual: Boolean = true) {
         if (!BuildConfig.ENABLE_SELF_UPDATE) return
@@ -33,7 +35,8 @@ internal class UpdateController(
         if (manual) {
             uiState.update { it.copy(updateStatus = UpdateStatus.Checking, updateBannerVisible = true) }
         }
-        scope.launch {
+        downloadJob?.cancel()
+        downloadJob = scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
                     AppUpdater.checkLatestRelease()
@@ -58,9 +61,11 @@ internal class UpdateController(
                     }
                 }.onFailure { error ->
                     if (manual) {
+                        val isAr = uiState.value.language.isRtl
+                        val fallback = if (isAr) "فشل التحقق من التحديثات." else "Update check failed."
                         uiState.update {
                             it.copy(
-                                updateStatus = UpdateStatus.Error(error.message ?: "Update check failed."),
+                                updateStatus = UpdateStatus.Error(error.message ?: fallback),
                                 updateBannerVisible = true,
                             )
                         }
@@ -81,7 +86,8 @@ internal class UpdateController(
                 updateBannerVisible = true,
             )
         }
-        scope.launch {
+        downloadJob?.cancel()
+        downloadJob = scope.launch {
             val result = withContext(Dispatchers.IO) {
                 AppUpdater.downloadAndVerify(
                     context = app,
@@ -108,9 +114,11 @@ internal class UpdateController(
                 if (downloadCancelled.get()) {
                     uiState.update { it.copy(updateStatus = UpdateStatus.Available(available.info), updateBannerVisible = false) }
                 } else {
+                    val isAr = uiState.value.language.isRtl
+                    val fallback = if (isAr) "فشل التحقق من ملف التحديث." else "Update verification failed."
                     uiState.update {
                         it.copy(
-                            updateStatus = UpdateStatus.Error(error.message ?: "Update verification failed."),
+                            updateStatus = UpdateStatus.Error(error.message ?: fallback),
                             updateBannerVisible = true,
                         )
                     }
@@ -123,6 +131,14 @@ internal class UpdateController(
         val current = uiState.value.updateStatus
         if (current is UpdateStatus.Downloading) {
             downloadCancelled.set(true)
+            downloadJob?.cancel()
+            uiState.update {
+                it.copy(
+                    updateStatus = UpdateStatus.Available(current.info),
+                    updateBannerVisible = false,
+                )
+            }
+            return
         } else if (current is UpdateStatus.Available) {
             prefs.saveDismissedUpdateVersionCode(current.info.versionCode)
         }

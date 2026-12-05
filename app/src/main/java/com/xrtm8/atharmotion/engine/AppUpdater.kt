@@ -137,13 +137,12 @@ object AppUpdater {
         val cdnManifest = runCatching { fetchStaticLatestManifest(supportedAbis, currentVersionCode) }
         if (cdnManifest.isSuccess) return@runCatching cdnManifest.getOrNull()
 
-        val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 8_000
-            readTimeout = 8_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "UPSCALE-Studio-Android/${BuildConfig.VERSION_NAME}")
-        }
+        val conn = openHttpsWithRedirects(
+            startUrl = LATEST_RELEASE_API,
+            connectTimeoutMs = 8_000,
+            readTimeoutMs = 8_000,
+            acceptHeader = "application/vnd.github+json",
+        )
         try {
             val status = conn.responseCode
             require(status in 200..299) { "Update check returned HTTP $status" }
@@ -160,7 +159,8 @@ object AppUpdater {
     ): ReleaseUpdateInfo? {
         val conn = openHttpsWithRedirects(LATEST_MANIFEST_URL, connectTimeoutMs = 5_000, readTimeoutMs = 5_000)
         return try {
-            if (conn.responseCode !in 200..299) return null
+            val status = conn.responseCode
+            require(status in 200..299) { "Static manifest returned HTTP $status" }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             selectBestAsset(body, supportedAbis, currentVersionCode)
         } finally {
@@ -265,6 +265,7 @@ object AppUpdater {
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
         maxRedirects: Int = 5,
+        acceptHeader: String? = null,
     ): HttpURLConnection {
         var currentUrl = startUrl
         repeat(maxRedirects + 1) {
@@ -272,11 +273,17 @@ object AppUpdater {
             require(parsed.protocol.equals("https", ignoreCase = true)) {
                 "Blocked non-HTTPS update redirect."
             }
+            require(isTrustedUpdateHost(parsed.host)) {
+                "Blocked untrusted update host: ${parsed.host}"
+            }
             val conn = (parsed.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 setRequestProperty("User-Agent", "UPSCALE-Studio-Android/${BuildConfig.VERSION_NAME}")
+                if (acceptHeader != null) {
+                    setRequestProperty("Accept", acceptHeader)
+                }
             }
             val code = conn.responseCode
             if (code in listOf(301, 302, 303, 307, 308)) {
@@ -289,6 +296,14 @@ object AppUpdater {
             }
         }
         error("Too many redirects while downloading update.")
+    }
+
+    internal fun isTrustedUpdateHost(host: String?): Boolean {
+        val normalized = host?.lowercase()?.trim().orEmpty()
+        return normalized == "github.com" ||
+            normalized == "api.github.com" ||
+            normalized.endsWith(".github.com") ||
+            normalized.endsWith(".githubusercontent.com")
     }
 
     fun verifyArchiveCompatibility(
@@ -316,7 +331,7 @@ object AppUpdater {
         }
 
         val archiveCerts = extractCertSha256Set(archiveInfo)
-        check(archiveCerts.size == 1 && archiveCerts.first() == PERMANENT_CERT_SHA256) {
+        check(archiveCerts.isNotEmpty() && PERMANENT_CERT_SHA256 in archiveCerts) {
             "APK signing certificate does not match the permanent release identity."
         }
 
@@ -327,7 +342,7 @@ object AppUpdater {
             pm.getPackageInfo(context.packageName, flags)
         }
         val installedCerts = extractCertSha256Set(installedInfo)
-        check(installedCerts == archiveCerts) {
+        check(installedCerts.intersect(archiveCerts).isNotEmpty()) {
             "Installed app signature differs from update package; cannot update in-place without conflict."
         }
     }
@@ -355,7 +370,7 @@ object AppUpdater {
         return Intent(
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
             "package:${context.packageName}".toUri(),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     fun createInstallIntent(context: Context, apkFile: File): Intent {

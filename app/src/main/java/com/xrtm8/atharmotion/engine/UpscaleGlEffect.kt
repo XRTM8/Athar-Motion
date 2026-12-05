@@ -78,14 +78,15 @@ class BicubicScaleGlEffect(
     private val maxTargetHeight: Int,
     private val paramsProvider: () -> LiveShaderParams,
     private val isLivePreview: Boolean,
+    private val coverTarget: Boolean = false,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
-        return BicubicScaleShaderProgram(useHdr, maxTargetWidth, maxTargetHeight, paramsProvider)
+        return BicubicScaleShaderProgram(useHdr, maxTargetWidth, maxTargetHeight, coverTarget, paramsProvider)
     }
 
     override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean {
         if (isLivePreview) return false
-        val (outW, outH) = computeFittedSize(inputWidth, inputHeight, maxTargetWidth, maxTargetHeight)
+        val (outW, outH) = computeFittedSize(inputWidth, inputHeight, maxTargetWidth, maxTargetHeight, coverTarget)
         return abs(outW - inputWidth) <= 1 && abs(outH - inputHeight) <= 1 ||
             outW < (inputWidth * 0.75f) || outH < (inputHeight * 0.75f)
     }
@@ -96,13 +97,15 @@ class BicubicScaleGlEffect(
             inputHeight: Int,
             boxWidth: Int,
             boxHeight: Int,
+            coverTarget: Boolean = false,
         ): Pair<Int, Int> {
             if (inputWidth <= 0 || inputHeight <= 0 || boxWidth <= 0 || boxHeight <= 0) {
                 return inputWidth.coerceAtLeast(2) to inputHeight.coerceAtLeast(2)
             }
             val srcAspect = inputWidth.toDouble() / inputHeight.toDouble()
             val boxAspect = boxWidth.toDouble() / boxHeight.toDouble()
-            return if (srcAspect >= boxAspect) {
+            val fitByWidth = if (coverTarget) srcAspect <= boxAspect else srcAspect >= boxAspect
+            return if (fitByWidth) {
                 val w = (boxWidth and -2).coerceAtLeast(2)
                 val h = ((w / srcAspect).roundToInt() and -2).coerceAtLeast(2)
                 w to h
@@ -142,6 +145,7 @@ class UpscaleGlEffect(
                 params.cinemaMaskMode == 0 &&
                 !params.monochrome &&
                 !params.antiBanding &&
+                !params.simulateCompression &&
                 abs(params.exposure) <= 0.001f &&
                 abs(params.warmth) <= 0.001f &&
                 abs(params.contrast) <= 0.001f &&
@@ -159,6 +163,7 @@ private class CleanupShaderProgram(
     private val glProgram: GlProgram
     private var texelWidth = 1f / 1080f
     private var texelHeight = 1f / 1920f
+    private val texelUniform = FloatArray(2)
 
     init {
         var program: GlProgram? = null
@@ -187,7 +192,9 @@ private class CleanupShaderProgram(
             val params = paramsProvider()
             glProgram.use()
             glProgram.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
-            glProgram.setFloatsUniform("uTexelSize", floatArrayOf(texelWidth, texelHeight))
+            texelUniform[0] = texelWidth
+            texelUniform[1] = texelHeight
+            glProgram.setFloatsUniform("uTexelSize", texelUniform)
             glProgram.setFloatUniform("uDeblock", if (params.showOriginalOnly) 0f else params.deblock)
             glProgram.setFloatUniform("uDenoise", if (params.showOriginalOnly) 0f else params.denoise)
             glProgram.setFloatUniform("uSplitX", if (params.showOriginalOnly) 2f else params.splitX)
@@ -209,6 +216,7 @@ private class BicubicScaleShaderProgram(
     useHdr: Boolean,
     private val maxTargetWidth: Int,
     private val maxTargetHeight: Int,
+    private val coverTarget: Boolean,
     private val paramsProvider: () -> LiveShaderParams,
 ) : BaseGlShaderProgram(useHdr, /* texturePoolCapacity = */ 1) {
 
@@ -216,6 +224,8 @@ private class BicubicScaleShaderProgram(
     private var srcWidth = 1080f
     private var srcHeight = 1920f
     private var bypassScaling = false
+    private val srcSizeUniform = FloatArray(2)
+    private val invSrcSizeUniform = FloatArray(2)
 
     init {
         var program: GlProgram? = null
@@ -241,6 +251,7 @@ private class BicubicScaleShaderProgram(
             inputHeight = inputHeight,
             boxWidth = maxTargetWidth,
             boxHeight = maxTargetHeight,
+            coverTarget = coverTarget,
         )
         // Use 16-tap Catmull-Rom for upscaling or mild scaling; bypass for heavy >1.33x downscale.
         val shouldBicubic = outW >= (inputWidth * 0.75f) && outH >= (inputHeight * 0.75f) &&
@@ -254,8 +265,12 @@ private class BicubicScaleShaderProgram(
             val params = paramsProvider()
             glProgram.use()
             glProgram.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
-            glProgram.setFloatsUniform("uSrcSize", floatArrayOf(srcWidth, srcHeight))
-            glProgram.setFloatsUniform("uInvSrcSize", floatArrayOf(1f / srcWidth, 1f / srcHeight))
+            srcSizeUniform[0] = srcWidth
+            srcSizeUniform[1] = srcHeight
+            invSrcSizeUniform[0] = 1f / srcWidth
+            invSrcSizeUniform[1] = 1f / srcHeight
+            glProgram.setFloatsUniform("uSrcSize", srcSizeUniform)
+            glProgram.setFloatsUniform("uInvSrcSize", invSrcSizeUniform)
             glProgram.setFloatUniform("uBypass", if (bypassScaling || params.showOriginalOnly || params.fastPreview) 1f else 0f)
             glProgram.setFloatUniform("uSplitX", if (params.showOriginalOnly) 2f else params.splitX)
             glProgram.bindAttributesAndUniforms()
@@ -280,6 +295,7 @@ private class DetailAndToneShaderProgram(
     private val glProgram: GlProgram
     private var texelWidth = 1f / 1080f
     private var texelHeight = 1f / 1920f
+    private val texelUniform = FloatArray(2)
 
     init {
         var program: GlProgram? = null
@@ -308,7 +324,10 @@ private class DetailAndToneShaderProgram(
             val params = paramsProvider()
             glProgram.use()
             glProgram.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
-            glProgram.setFloatsUniform("uTexelSize", floatArrayOf(texelWidth, texelHeight))
+            texelUniform[0] = texelWidth
+            texelUniform[1] = texelHeight
+            glProgram.setFloatsUniform("uTexelSize", texelUniform)
+            glProgram.setFloatUniform("uTime", ((presentationTimeUs % 60_000_000L) / 1_000_000.0f))
             glProgram.setFloatUniform("uDetail", if (params.showOriginalOnly) 0f else params.detail)
             glProgram.setFloatUniform("uClarity", if (params.showOriginalOnly) 0f else params.clarity)
             glProgram.setFloatUniform("uVibrance", if (params.showOriginalOnly) 0f else params.vibrance)
@@ -481,7 +500,8 @@ private const val BICUBIC_FRAGMENT_SHADER = """
         // Anti-ringing clamp prevents dark/bright halos around high-contrast subtitles and edges.
         vec3 clamped = clamp(accum, minCenter, maxCenter);
         vec3 finalRgb = mix(accum, clamped, 0.72);
-        gl_FragColor = vec4(max(finalRgb, 0.0), 1.0);
+        float alpha = texture2D(uTexSampler, vTexSamplingCoord).a;
+        gl_FragColor = vec4(max(finalRgb, 0.0), alpha);
     }
 """
 
@@ -493,6 +513,7 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
     #endif
     uniform sampler2D uTexSampler;
     uniform vec2 uTexelSize;
+    uniform float uTime;
     uniform float uDetail;
     uniform float uClarity;
     uniform float uVibrance;
@@ -623,8 +644,9 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
         }
 
         // 4.5) Optical highlight glow (halation) & organic film grain.
+        float resScale = max(1.0, (1.0 / max(min(uTexelSize.x, uTexelSize.y), 0.0001)) / 1080.0);
         if (uOpticalGlow > 0.001) {
-            vec2 gOff = uTexelSize * 2.5;
+            vec2 gOff = uTexelSize * (2.5 * resScale);
             vec3 g1 = max(texture2D(uTexSampler, clamp(sampleUv + vec2(-gOff.x, -gOff.y), 0.0, 1.0)).rgb - 0.72, 0.0);
             vec3 g2 = max(texture2D(uTexSampler, clamp(sampleUv + vec2( gOff.x, -gOff.y), 0.0, 1.0)).rgb - 0.72, 0.0);
             vec3 g3 = max(texture2D(uTexSampler, clamp(sampleUv + vec2(-gOff.x,  gOff.y), 0.0, 1.0)).rgb - 0.72, 0.0);
@@ -634,7 +656,8 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
         }
         if (uFilmGrain > 0.001 && uHdrMode < 0.5) {
             vec2 pxG = vTexSamplingCoord / max(uTexelSize, vec2(0.0001));
-            float gn = (hash12(pxG) + hash12(pxG + vec2(31.7, 19.3)) - 1.0);
+            vec2 tShift = vec2(uTime * 17.3, uTime * 31.7);
+            float gn = (hash12(pxG + tShift) + hash12(pxG + vec2(31.7, 19.3) - tShift) - 1.0);
             float midWeight = clamp(1.0 - abs(luma(finalRgb) - 0.5) * 1.6, 0.0, 1.0);
             finalRgb += vec3(gn * uFilmGrain * 0.042 * midWeight);
         }
@@ -665,8 +688,10 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
         }
         if (uCinemaMask > 0.5) {
             if (uCinemaMask < 1.5) {
-                // Cinema 2.39:1 letterbox bars
-                if (vTexSamplingCoord.y < 0.11 || vTexSamplingCoord.y > 0.89) {
+                // Cinema 2.39:1 letterbox bars normalized to frame aspect ratio
+                float frameAspect = uTexelSize.y / max(uTexelSize.x, 0.0001);
+                float bar = clamp(0.5 - 0.5 * (frameAspect / 2.39), 0.05, 0.35);
+                if (vTexSamplingCoord.y < bar || vTexSamplingCoord.y > (1.0 - bar)) {
                     finalRgb = vec3(0.0);
                 }
             } else if (uCinemaMask < 2.5) {
@@ -694,7 +719,7 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
 
         // 6) Preview-only social-platform compression simulator (4:2:0 chroma softness + dark quantization).
         if (uSimulateCompression > 0.5 && uHdrMode < 0.5) {
-            vec2 cStep = uTexelSize * 2.0;
+            vec2 cStep = uTexelSize * (2.0 * resScale);
             vec3 cRight = texture2D(uTexSampler, clamp(sampleUv + vec2(cStep.x, 0.0), 0.0, 1.0)).rgb;
             vec3 cDown = texture2D(uTexSampler, clamp(sampleUv + vec2(0.0, cStep.y), 0.0, 1.0)).rgb;
             vec3 chromaBlur = (finalRgb * 2.0 + cRight + cDown) * 0.25;
@@ -768,6 +793,7 @@ object VideoEffectsFactory {
             maxTargetHeight = plan.targetHeight,
             paramsProvider = { exportParams },
             isLivePreview = false,
+            coverTarget = options.framing == FramingMode.COVER,
         )
         val layout = if (options.framing == FramingMode.COVER) {
             Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP

@@ -208,6 +208,7 @@ fun StudioScreen(
                 onImportRecent = onImportRecent,
                 onDeleteRecent = onDeleteRecent,
                 onOpenSavedProject = onOpenSavedProject,
+                onDismissError = onDismissError,
             )
         } else {
             BackHandler {
@@ -219,7 +220,6 @@ fun StudioScreen(
             }
 
             CompositionLocalProvider(
-                LocalLayoutDirection provides layoutDirection,
                 LocalSliderDragStateCallback provides onFastPreviewChange,
             ) {
                 Box(
@@ -229,9 +229,7 @@ fun StudioScreen(
                         .safeDrawingPadding(),
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .animateContentSize(),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         AnimatedVisibility(visible = !isCleanPreviewMode) {
                             TopStudioBar(
@@ -565,11 +563,20 @@ fun StudioScreen(
                                 buildSet {
                                     if (state.options.preset != EnhancementPreset.NATURAL || state.options.atharOverlayPath != null) add(0)
                                     if (state.options.textLayers.isNotEmpty()) add(1)
-                                    if (state.options.preset == EnhancementPreset.CUSTOM) add(2)
+                                    if (state.options.preset == EnhancementPreset.CUSTOM && state.options.activeCustomPresetId == null) add(2)
                                     val isTrimmed = state.options.trimStartMs > 0L ||
                                         (state.source != null && state.options.trimEndMs != null && state.options.trimEndMs < state.source.durationMs)
                                     if (state.options.addedAudioUriString != null || state.options.muteAudio || isTrimmed) add(3)
-                                    if (state.options.rotationDegrees != 0 || state.options.flipHorizontal || kotlin.math.abs(state.options.playbackSpeed - 1f) > 0.01f || state.options.gradientScrimStrength > 0.01f) add(4)
+                                    if (state.options.rotationDegrees != 0 ||
+                                        state.options.flipHorizontal ||
+                                        kotlin.math.abs(state.options.playbackSpeed - 1f) > 0.01f ||
+                                        state.options.gradientScrimStrength > 0.01f ||
+                                        state.options.cinemaMaskMode != com.xrtm8.atharmotion.model.CinemaMaskMode.NONE ||
+                                        state.options.resolution != OutputResolution.FHD_1080P ||
+                                        state.options.codec != com.xrtm8.atharmotion.model.VideoCodecChoice.H264 ||
+                                        state.options.targetFps != com.xrtm8.atharmotion.model.TargetFps.SOURCE ||
+                                        state.options.keepHdr
+                                    ) add(4)
                                 }
                             }
                             StudioDock(
@@ -694,6 +701,7 @@ private fun CompactQuickToolButton(
             color = if (active) palette.accentInk else palette.textPrimary,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
     }

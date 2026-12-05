@@ -62,6 +62,16 @@ class PreferencesStore(context: Context) {
         synchronized(writeLock) {
             if (!hasPendingMutation) {
                 cachedPrefs = loaded
+            } else {
+                val merged = loaded.toMutablePreferences()
+                val current = cachedPrefs
+                if (current != null) {
+                    @Suppress("UNCHECKED_CAST")
+                    current.asMap().forEach { (k, v) ->
+                        merged[k as Preferences.Key<Any>] = v
+                    }
+                }
+                cachedPrefs = merged.toPreferences()
             }
         }
     }
@@ -329,16 +339,16 @@ class PreferencesStore(context: Context) {
                             sizeBytes = metaObj.optLong("sizeBytes", 0L),
                         ),
                         status = status,
-                        postFormatOverride = obj.optString("postFormatOverride", "").takeIf { it.isNotBlank() }?.let {
-                            enumValueOrDefault(it, PostFormat.REEL)
+                        postFormatOverride = obj.optString("postFormatOverride", "").takeIf { it.isNotBlank() }?.let { rawFmt ->
+                            PostFormat.entries.firstOrNull { it.name == rawFmt }
                         },
                         trimStartMsOverride = if (!obj.isNull("trimStartMsOverride")) obj.optLong("trimStartMsOverride") else null,
                         trimEndMsOverride = if (!obj.isNull("trimEndMsOverride")) obj.optLong("trimEndMsOverride") else null,
                         cropOffsetXOverride = if (!obj.isNull("cropOffsetXOverride")) obj.optDouble("cropOffsetXOverride").toFloat() else null,
                         cropOffsetYOverride = if (!obj.isNull("cropOffsetYOverride")) obj.optDouble("cropOffsetYOverride").toFloat() else null,
                         rotationDegreesOverride = if (!obj.isNull("rotationDegreesOverride")) obj.optInt("rotationDegreesOverride") else null,
-                        presetOverride = obj.optString("presetOverride", "").takeIf { it.isNotBlank() }?.let {
-                            enumValueOrDefault(it, EnhancementPreset.NATURAL)
+                        presetOverride = obj.optString("presetOverride", "").takeIf { it.isNotBlank() }?.let { rawPreset ->
+                            EnhancementPreset.entries.firstOrNull { it.name == rawPreset }
                         },
                         outputUriString = obj.optString("outputUriString").takeIf { it.isNotBlank() },
                         outputSizeBytes = obj.optLong("outputSizeBytes", 0L),

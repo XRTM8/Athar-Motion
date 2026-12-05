@@ -35,10 +35,16 @@ if ($versionCode -ne $expectedCode) {
 }
 
 $buildRoot = Join-Path $env:LOCALAPPDATA 'UPSCALE\BuildTools'
-if (!$AndroidSdk -or !(Test-Path -LiteralPath (Join-Path $AndroidSdk 'build-tools\37.0.0'))) {
+if (!$AndroidSdk -or !(Test-Path -LiteralPath (Join-Path $AndroidSdk 'build-tools'))) {
     $AndroidSdk = Join-Path $buildRoot 'AndroidSDK'
 }
-$buildTools = Join-Path $AndroidSdk 'build-tools\37.0.0'
+$buildToolsRoot = Join-Path $AndroidSdk 'build-tools'
+$buildTools = Get-ChildItem -LiteralPath $buildToolsRoot -Directory -ErrorAction SilentlyContinue |
+    Sort-Object Name -Descending |
+    Select-Object -First 1 -ExpandProperty FullName
+if (!$buildTools) {
+    throw "No Android build-tools directory found under $buildToolsRoot"
+}
 $apksigner = Join-Path $buildTools 'apksigner.bat'
 $zipalign = Join-Path $buildTools 'zipalign.exe'
 $aapt = Join-Path $buildTools 'aapt.exe'

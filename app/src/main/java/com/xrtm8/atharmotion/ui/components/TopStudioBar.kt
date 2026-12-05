@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xrtm8.atharmotion.ui.StudioStrings
@@ -69,10 +70,13 @@ fun TopStudioBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
                 Box(
                     modifier = Modifier
                         .size(32.dp)
@@ -94,11 +98,14 @@ fun TopStudioBar(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "ATHAR MOTION",
+                    text = if (strings.isArabic) "أثر موشن" else "ATHAR MOTION",
                     color = palette.textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = if (strings.isArabic) 15.sp else 13.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.0.sp,
+                    letterSpacing = if (strings.isArabic) 0.sp else 0.8.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -112,7 +119,7 @@ fun TopStudioBar(
                         onPickVideo()
                     },
                     enabled = !isLocked,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
@@ -127,7 +134,7 @@ fun TopStudioBar(
                         onOpenBatch()
                     },
                     enabled = !isLocked,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Layers,
@@ -141,7 +148,7 @@ fun TopStudioBar(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleTheme()
                     },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 ) {
                     Icon(
                         imageVector = if (palette.isLight) Icons.Default.DarkMode else Icons.Default.LightMode,
@@ -156,7 +163,7 @@ fun TopStudioBar(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleCleanPreview()
                         },
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Visibility,
@@ -175,7 +182,7 @@ fun TopStudioBar(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onExportClick()
                         }
-                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -190,8 +197,10 @@ fun TopStudioBar(
                         Text(
                             text = if (strings.isArabic) "تصدير" else "Export",
                             color = if (hasVideo && !isLocked) StudioColors.PureWhite else palette.textMuted,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }

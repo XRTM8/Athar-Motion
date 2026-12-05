@@ -85,22 +85,28 @@ object VideoFontManager {
         }
         val dir = File(context.filesDir, "fonts").apply { mkdirs() }
         val tempFile = File(dir, ".tmp_${System.nanoTime()}_$finalName")
-        val bytes = requireNotNull(resolver.openInputStream(uri)) { "Unable to open font file." }.use { input ->
-            val buf = java.io.ByteArrayOutputStream()
-            val chunk = ByteArray(8192)
-            var total = 0
-            while (true) {
-                val read = input.read(chunk)
-                if (read <= 0) break
-                total += read
-                require(total <= MAX_FONT_BYTES) { "Font file exceeds 16 MB limit." }
-                buf.write(chunk, 0, read)
-            }
-            buf.toByteArray()
-        }
-        require(isValidFontHeader(bytes)) { "Invalid font file format." }
         try {
-            tempFile.writeBytes(bytes)
+            val header = ByteArray(4)
+            var headerRead = 0
+            requireNotNull(resolver.openInputStream(uri)) { "Unable to open font file." }.use { input ->
+                tempFile.outputStream().use { out ->
+                    val chunk = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val read = input.read(chunk)
+                        if (read <= 0) break
+                        if (headerRead < 4) {
+                            val toCopy = minOf(read, 4 - headerRead)
+                            System.arraycopy(chunk, 0, header, headerRead, toCopy)
+                            headerRead += toCopy
+                        }
+                        total += read
+                        require(total <= MAX_FONT_BYTES) { "Font file exceeds 16 MB limit." }
+                        out.write(chunk, 0, read)
+                    }
+                }
+            }
+            require(headerRead == 4 && isValidFontHeader(header)) { "Invalid font file format." }
             val tf = Typeface.createFromFile(tempFile)
             val outFile = File(dir, finalName)
             if (outFile.exists()) outFile.delete()
@@ -116,6 +122,7 @@ object VideoFontManager {
 
     fun resolveTypeface(context: Context, fontKey: String): Typeface {
         typefaceCache[fontKey]?.let { return it }
+        var shouldCache = true
         val resolved = when {
             fontKey == "tajawal_bold" ->
                 runCatching { ResourcesCompat.getFont(context, R.font.tajawal_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
@@ -132,14 +139,20 @@ object VideoFontManager {
                     file.canonicalPath.startsWith(fontsDir.canonicalPath + File.separator)
                 }.getOrDefault(false)
                 if (isContained && file.exists() && file.isFile) {
-                    runCatching { Typeface.createFromFile(file) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+                    runCatching { Typeface.createFromFile(file) }.getOrNull() ?: run {
+                        shouldCache = false
+                        Typeface.DEFAULT_BOLD
+                    }
                 } else {
+                    shouldCache = false
                     Typeface.DEFAULT_BOLD
                 }
             }
             else -> Typeface.DEFAULT_BOLD
         }
-        typefaceCache[fontKey] = resolved
+        if (shouldCache) {
+            typefaceCache[fontKey] = resolved
+        }
         return resolved
     }
 }

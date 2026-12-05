@@ -202,7 +202,7 @@ class MainActivity : ComponentActivity() {
                         viewModel.importVideo(item.uriString.toUri())
                     },
                     onDeleteRecent = viewModel::deleteRecentExport,
-                    onOpenSavedProject = { entry -> viewModel.importVideo(entry.uriString.toUri()) },
+                    onOpenSavedProject = viewModel::openSavedProject,
                     onRefreshRecents = viewModel::refreshRecentExports,
                     onDismissError = viewModel::dismissError,
                     onCheckUpdate = { viewModel.checkForUpdates(manual = true) },
@@ -234,6 +234,18 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingVideoIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            val uris = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            }
+            if (!uris.isNullOrEmpty()) {
+                viewModel.enqueueBatchVideos(uris)
+            }
+            return
+        }
         val incomingUri: Uri? = when (intent.action) {
             Intent.ACTION_SEND -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

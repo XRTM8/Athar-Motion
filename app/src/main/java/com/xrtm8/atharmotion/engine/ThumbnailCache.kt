@@ -8,7 +8,11 @@ import android.util.LruCache
  * recent exports never re-opens MediaMetadataRetriever for already-decoded items.
  */
 object ThumbnailCache {
-    private val cache = object : LruCache<String, Bitmap>(32) {
+    private val cache = object : LruCache<String, Bitmap>(16 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int {
+            return (value.allocationByteCount / 1024).coerceAtLeast(1)
+        }
+
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
             // Let GC reclaim evicted bitmaps safely without crashing in-flight Compose Image draws.
         }

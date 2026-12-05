@@ -8,13 +8,19 @@ $signingDirectory = Join-Path $env:LOCALAPPDATA 'UPSCALE\Signing'
 $backupFile = [IO.Path]::GetFullPath($BackupPath)
 $identity = 'com.xrtm8.upscale'
 $context = [Text.Encoding]::UTF8.GetBytes($identity)
+function ConvertTo-PlainString([Security.SecureString] $secure) {
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
 $passphrase = Read-Host 'Backup passphrase' -AsSecureString
 if ($passphrase.Length -lt 16) { throw 'Use a passphrase with at least 16 characters.' }
-$plainPassphrase = ConvertFrom-SecureString $passphrase -AsPlainText
+$plainPassphrase = ConvertTo-PlainString $passphrase
 
 function Unprotect-SigningPassword([string] $name) {
     $protected = (Get-Content -Raw -LiteralPath (Join-Path $signingDirectory $name)).Trim()
-    ConvertFrom-SecureString (ConvertTo-SecureString $protected) -AsPlainText
+    ConvertTo-PlainString (ConvertTo-SecureString $protected)
 }
 
 if ($Restore) {
