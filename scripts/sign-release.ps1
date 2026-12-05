@@ -1,5 +1,5 @@
 param(
-    [string] $ApkDirectory = 'app/build/outputs/apk/release',
+    [string] $ApkDirectory = 'app/build/outputs/apk/github/release',
     [string] $AndroidSdk = $env:ANDROID_HOME,
     [string] $OutputDirectory = 'release'
 )
@@ -61,8 +61,8 @@ $releaseDir = Join-Path $output "v$version"
 New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
 
 $variants = @(
-    @{ Name = 'arm64-v8a'; Input = 'app-arm64-v8a-release-unsigned.apk'; ExpectedAbis = @('arm64-v8a') },
-    @{ Name = 'universal'; Input = 'app-universal-release-unsigned.apk'; ExpectedAbis = @('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64') }
+    @{ Name = 'arm64-v8a'; Input = 'app-github-arm64-v8a-release-unsigned.apk'; ExpectedAbis = @('arm64-v8a') },
+    @{ Name = 'universal'; Input = 'app-github-universal-release-unsigned.apk'; ExpectedAbis = @('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64') }
 )
 
 $signedFiles = @()

@@ -23,6 +23,7 @@ class AudioEnhancerProcessor : BaseAudioProcessor() {
     private var hpAlpha = 0.988f
     private var prevIn = FloatArray(0)
     private var prevOut = FloatArray(0)
+    private val clarityEnhancer = ClarityEnhancer(initialStrength = 60)
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount <= 0) {
@@ -34,6 +35,7 @@ class AudioEnhancerProcessor : BaseAudioProcessor() {
         hpAlpha = (rc / (rc + dt)).toFloat().coerceIn(0.80f, 0.999f)
         prevIn = FloatArray(inputAudioFormat.channelCount)
         prevOut = FloatArray(inputAudioFormat.channelCount)
+        clarityEnhancer.configure(inputAudioFormat.sampleRate)
         return inputAudioFormat
     }
 
@@ -85,7 +87,8 @@ class AudioEnhancerProcessor : BaseAudioProcessor() {
 
             for (ch in 0 until channels) {
                 val boosted = filteredFrame[ch] * currentGain
-                val limited = softLimit(boosted)
+                val clarified = clarityEnhancer.process(boosted, ch)
+                val limited = softLimit(clarified)
                 val pcm = (limited * 32767f).toInt().coerceIn(-32768, 32767).toShort()
                 out.putShort(pcm)
             }
@@ -104,6 +107,7 @@ class AudioEnhancerProcessor : BaseAudioProcessor() {
         currentGain = 1.0f
         prevIn.fill(0f)
         prevOut.fill(0f)
+        clarityEnhancer.reset()
     }
 
     override fun onReset() {
@@ -111,6 +115,7 @@ class AudioEnhancerProcessor : BaseAudioProcessor() {
         currentGain = 1.0f
         prevIn = FloatArray(0)
         prevOut = FloatArray(0)
+        clarityEnhancer.reset()
     }
 
     companion object {

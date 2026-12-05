@@ -5,6 +5,8 @@ import androidx.media3.common.audio.AudioProcessor.AudioFormat
 import androidx.media3.common.util.UnstableApi
 import com.xrtm8.upscale.engine.AudioEnhancerProcessor
 import com.xrtm8.upscale.engine.BicubicScaleGlEffect
+import com.xrtm8.upscale.engine.Biquad
+import com.xrtm8.upscale.engine.ClarityEnhancer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -83,5 +85,22 @@ class AudioEnhancerAndScaleTest {
         assertEquals(608, h2)
         assertEquals(0, w2 % 2)
         assertEquals(0, h2 % 2)
+    }
+
+    @Test
+    fun clarityEnhancerAndBiquadRemainBoundedAndNyquistSafe() {
+        val enhancer = ClarityEnhancer(initialStrength = 80)
+        enhancer.configure(sampleRate = 16_000) // 12kHz air band > Nyquist, must stay stable
+        var maxSample = 0f
+        for (i in 0 until 1000) {
+            val out = enhancer.process(if (i % 4 == 0) 0.9f else -0.4f, channel = 0)
+            assertTrue(out.isFinite())
+            maxSample = maxOf(maxSample, abs(out))
+        }
+        assertTrue("Expected bounded clarity output, got $maxSample", maxSample <= 1.2f)
+
+        val bq = Biquad()
+        bq.configurePeaking(sampleRateHz = 48_000, centreHz = 6200f, gainDb = -3.2f, q = 1.8f)
+        assertTrue(bq.process(0.5f).isFinite())
     }
 }

@@ -390,12 +390,20 @@ fun StudioScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (state.options.postFormat == PostFormat.ORIGINAL && state.activePreviewMetadata != null) {
-                                "\u2066${state.activePreviewMetadata!!.displayWidth}:${state.activePreviewMetadata!!.displayHeight}\u2069"
+                        val meta = state.activePreviewMetadata
+                        val infoBadge = if (meta != null) {
+                            val fmtTxt = if (state.options.postFormat == PostFormat.ORIGINAL) {
+                                "${meta.displayWidth}:${meta.displayHeight}"
                             } else {
-                                "\u2066${state.options.postFormat.aspectLabel}\u2069"
-                            },
+                                state.options.postFormat.aspectLabel
+                            }
+                            val hdrTag = if (meta.isHdr) " · HDR" else ""
+                            "\u2066$fmtTxt · ${meta.displayWidth}×${meta.displayHeight} · %.0ffps$hdrTag\u2069".format(meta.frameRate)
+                        } else {
+                            "\u2066${state.options.postFormat.aspectLabel}\u2069"
+                        }
+                        Text(
+                            text = infoBadge,
                             style = MaterialTheme.typography.labelSmall,
                             color = primaryText,
                             fontWeight = FontWeight.Bold,
@@ -548,21 +556,6 @@ fun StudioScreen(
                             }
                         }
 
-                        val meta = state.activePreviewMetadata
-                        if (meta != null) {
-                            val hdrTag = if (meta.isHdr) " · HDR" else ""
-                            Text(
-                                text = "\u2066${meta.displayWidth} × ${meta.displayHeight}\u2069 · \u2066%.1fs · %.0f fps%s\u2069".format(
-                                    meta.durationMs / 1000.0,
-                                    meta.frameRate,
-                                    hdrTag,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = secondaryText,
-                                modifier = Modifier.align(Alignment.CenterHorizontally),
-                            )
-                        }
-
                         if (!state.showResultPreview && state.exportState is ExportState.Idle) {
                             val srcShort = minOf(state.source.displayWidth, state.source.displayHeight)
                             val isLandscapeSrc = state.source.displayWidth > state.source.displayHeight
@@ -571,7 +564,6 @@ fun StudioScreen(
                                     strings.recommendCoverHint
                                 srcShort < 1080 && state.options.resolution == OutputResolution.FHD_1080P ->
                                     strings.recommendUpscaleHint
-                                !state.splitCompareEnabled -> strings.holdToCompareHint
                                 else -> null
                             }
                             if (hintText != null) {
@@ -684,7 +676,12 @@ fun StudioScreen(
                 }
             }
 
-            // Bottom Studio Dock
+            // Bottom Studio Dock (swaps cleanly with StudioConsoleDrawer when a tool panel is open)
+            AnimatedVisibility(
+                visible = !isToolPanelOpen,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -785,6 +782,7 @@ fun StudioScreen(
                         )
                     }
                 }
+            }
             }
         }
 

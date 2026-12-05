@@ -1,32 +1,26 @@
 package com.xrtm8.upscale.ui.components
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,29 +29,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.xrtm8.upscale.engine.MediaInspector
 import com.xrtm8.upscale.model.AudioQuality
 import com.xrtm8.upscale.model.CustomPreset
 import com.xrtm8.upscale.model.DeviceCapabilities
@@ -76,8 +61,6 @@ import com.xrtm8.upscale.model.VideoMetadata
 import com.xrtm8.upscale.ui.StudioStrings
 import com.xrtm8.upscale.ui.theme.LocalAmoledWhite
 import com.xrtm8.upscale.ui.theme.StudioColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -162,12 +145,12 @@ fun ProcessingToolPanel(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = strings.close,
-                        tint = secondaryText,
-                        modifier = Modifier.size(16.dp),
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = strings.done,
+                        tint = accentText,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -375,6 +358,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, deblockStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, deblockStrength = 0.12f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -384,6 +368,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, denoiseStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, denoiseStrength = 0.18f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -393,6 +378,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, detailStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, detailStrength = 0.68f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -402,6 +388,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, clarityStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, clarityStrength = 0.34f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -411,6 +398,27 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, vibranceStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, vibranceStrength = 0.16f) } },
+                        decreaseDescription = strings.decrease,
+                        increaseDescription = strings.increase,
+                    )
+                    StudioSlider(
+                        title = strings.filmGrain,
+                        value = options.filmGrainStrength,
+                        onValueChange = { v ->
+                            onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, filmGrainStrength = v) }
+                        },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, filmGrainStrength = 0f) } },
+                        decreaseDescription = strings.decrease,
+                        increaseDescription = strings.increase,
+                    )
+                    StudioSlider(
+                        title = strings.opticalGlow,
+                        value = options.opticalGlowStrength,
+                        onValueChange = { v ->
+                            onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, opticalGlowStrength = v) }
+                        },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, opticalGlowStrength = 0f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -425,6 +433,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, exposureStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, exposureStrength = 0f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -437,6 +446,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, warmthStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, warmthStrength = 0f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -449,6 +459,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, contrastStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, contrastStrength = 0.10f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -461,6 +472,7 @@ fun ProcessingToolPanel(
                         onValueChange = { v ->
                             onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, shadowsStrength = v) }
                         },
+                        onDoubleClickReset = { onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, shadowsStrength = 0f) } },
                         decreaseDescription = strings.decrease,
                         increaseDescription = strings.increase,
                     )
@@ -499,7 +511,6 @@ fun OutputToolPanel(
     onSeekPreview: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
     val isAmoledWhite = LocalAmoledWhite.current
     val panelBg = if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioSurface
     val primaryText = if (isAmoledWhite) StudioColors.DarkText else StudioColors.PureWhite
@@ -508,7 +519,6 @@ fun OutputToolPanel(
     val borderColor = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
     val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
     val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
-    val trackInactive = if (isAmoledWhite) StudioColors.WhiteSurfaceElevated else StudioColors.StudioSurfaceElevated
 
     var activeTab by remember { mutableIntStateOf(0) }
 
@@ -548,12 +558,12 @@ fun OutputToolPanel(
                     onClick = { activeTab = 2 },
                 )
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = strings.close,
-                    tint = secondaryText,
-                    modifier = Modifier.size(16.dp),
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = strings.done,
+                    tint = accentText,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -787,137 +797,16 @@ fun OutputToolPanel(
                 }
                 else -> {
                     if (source != null && source.durationMs > 1_000L) {
-                        val totalMs = source.durationMs.toFloat()
-                        val committedStart = options.trimStartMs.coerceIn(0L, source.durationMs - 500L)
-                        val committedEnd = (options.trimEndMs ?: source.durationMs).coerceIn(committedStart + 500L, source.durationMs)
-                        var draftStartMs by remember(source.uriString, committedStart) { mutableLongStateOf(committedStart) }
-                        var draftEndMs by remember(source.uriString, committedEnd) { mutableLongStateOf(committedEnd) }
-                        var thumbnails by remember(source.uriString) { mutableStateOf<List<Bitmap>>(emptyList()) }
-
-                        LaunchedEffect(committedStart, committedEnd) {
-                            draftStartMs = committedStart
-                            draftEndMs = committedEnd
-                        }
-
-                        LaunchedEffect(source.uriString, source.durationMs) {
-                            val frames = withContext(Dispatchers.IO) {
-                                MediaInspector.extractTrimThumbnails(context, source.uriString, source.durationMs, count = 9)
-                            }
-                            thumbnails = frames
-                        }
-
-                        val isShortTest = draftStartMs == 0L && draftEndMs <= 5_200L && source.durationMs > 6_000L
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(strings.trimClip, style = MaterialTheme.typography.labelMedium, color = secondaryText)
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (source.durationMs > 6_000L) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(7.dp))
-                                                .background(StudioColors.BurgundyMuted)
-                                                .border(0.5.dp, borderColor, RoundedCornerShape(7.dp))
-                                                .clickable {
-                                                    val nextStart = 0L
-                                                    val nextEnd = if (isShortTest) source.durationMs else 5_000L
-                                                    draftStartMs = nextStart
-                                                    draftEndMs = nextEnd
-                                                    onUpdateOptions {
-                                                        it.copy(trimStartMs = nextStart, trimEndMs = nextEnd)
-                                                    }
-                                                }
-                                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                                        ) {
-                                            Text(
-                                                text = if (isShortTest) strings.fullLength else strings.fiveSecTest,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = accentText,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "\u2066${formatMs(draftStartMs)} – ${formatMs(draftEndMs)} (${formatMs(draftEndMs - draftStartMs)})\u2069",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = accentText,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-
-                            if (thumbnails.isNotEmpty()) {
-                                val startFrac = (draftStartMs.toFloat() / totalMs).coerceIn(0f, 1f)
-                                val endFrac = (draftEndMs.toFloat() / totalMs).coerceIn(startFrac, 1f)
-                                BoxWithConstraints(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(44.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .border(0.5.dp, borderColor, RoundedCornerShape(10.dp)),
-                                ) {
-                                    val fullW = maxWidth
-                                    Row(modifier = Modifier.fillMaxSize()) {
-                                        thumbnails.forEach { bmp ->
-                                            Image(
-                                                bitmap = bmp.asImageBitmap(),
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight(),
-                                            )
-                                        }
-                                    }
-                                    if (startFrac > 0.01f) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterStart)
-                                                .width(fullW * startFrac)
-                                                .fillMaxHeight()
-                                                .background(Color(0x99000000)),
-                                        )
-                                    }
-                                    if (endFrac < 0.99f) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterEnd)
-                                                .width(fullW * (1f - endFrac))
-                                                .fillMaxHeight()
-                                                .background(Color(0x99000000)),
-                                        )
-                                    }
-                                }
-                            }
-
-                            RangeSlider(
-                                value = draftStartMs.toFloat()..draftEndMs.toFloat(),
-                                valueRange = 0f..totalMs,
-                                onValueChange = { range ->
-                                    val newStart = range.start.toLong().coerceIn(0L, source.durationMs - 500L)
-                                    val newEnd = range.endInclusive.toLong().coerceIn(newStart + 500L, source.durationMs)
-                                    val seekTarget = if (newStart != draftStartMs) newStart else newEnd
-                                    draftStartMs = newStart
-                                    draftEndMs = newEnd
-                                    onSeekPreview(seekTarget)
-                                },
-                                onValueChangeFinished = {
-                                    onUpdateOptions { it.copy(trimStartMs = draftStartMs, trimEndMs = draftEndMs) }
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = accentFill,
-                                    activeTrackColor = accentFill,
-                                    inactiveTrackColor = trackInactive,
-                                ),
-                            )
-                        }
+                        TrimWaveformTimeline(
+                            source = source,
+                            trimStartMs = options.trimStartMs,
+                            trimEndMs = options.trimEndMs,
+                            strings = strings,
+                            onCommitTrim = { s, e ->
+                                onUpdateOptions { it.copy(trimStartMs = s, trimEndMs = e) }
+                            },
+                            onSeekPreview = onSeekPreview,
+                        )
                     }
 
                     if (source == null || source.hasAudio) {

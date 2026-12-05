@@ -1,8 +1,10 @@
 package com.xrtm8.upscale.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +41,7 @@ import kotlin.math.roundToInt
 /**
  * Precision studio slider with numeric pill badge, +/- micro-adjust controls, and haptic feedback.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StudioSlider(
     title: String,
@@ -49,6 +52,7 @@ fun StudioSlider(
     step: Float = 0.05f,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     isBipolar: Boolean = false,
+    onDoubleClickReset: (() -> Unit)? = null,
     decreaseDescription: String? = null,
     increaseDescription: String? = null,
 ) {
@@ -130,7 +134,18 @@ fun StudioSlider(
                     color = accentText,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .combinedClickable(
+                            onClick = {},
+                            onDoubleClick = {
+                                if (onDoubleClickReset != null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onDoubleClickReset()
+                                }
+                            },
+                        )
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                 )
 
                 Box(

@@ -33,6 +33,8 @@ data class LiveShaderParams(
     val warmth: Float = 0f,
     val contrast: Float = 0.10f,
     val shadows: Float = 0f,
+    val filmGrain: Float = 0f,
+    val opticalGlow: Float = 0f,
     val antiBanding: Boolean = true,
     val simulateCompression: Boolean = false,
     /**
@@ -285,6 +287,8 @@ private class DetailAndToneShaderProgram(
             glProgram.setFloatUniform("uWarmth", if (params.showOriginalOnly) 0f else params.warmth)
             glProgram.setFloatUniform("uContrast", if (params.showOriginalOnly) 0f else params.contrast)
             glProgram.setFloatUniform("uShadows", if (params.showOriginalOnly) 0f else params.shadows)
+            glProgram.setFloatUniform("uFilmGrain", if (params.showOriginalOnly) 0f else params.filmGrain)
+            glProgram.setFloatUniform("uOpticalGlow", if (params.showOriginalOnly) 0f else params.opticalGlow)
             glProgram.setFloatUniform("uAntiBanding", if (!params.showOriginalOnly && params.antiBanding) 1f else 0f)
             glProgram.setFloatUniform("uSimulateCompression", if (!params.showOriginalOnly && params.simulateCompression) 1f else 0f)
             glProgram.setFloatUniform("uSplitX", if (params.showOriginalOnly) 2f else params.splitX)
@@ -463,6 +467,8 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
     uniform float uWarmth;
     uniform float uContrast;
     uniform float uShadows;
+    uniform float uFilmGrain;
+    uniform float uOpticalGlow;
     uniform float uAntiBanding;
     uniform float uSimulateCompression;
     uniform float uSplitX;
@@ -562,6 +568,23 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
             finalRgb = mix(vec3(l), clarified, 1.0 + vibFactor);
         }
 
+        // 4.5) Optical highlight glow (halation) & organic film grain.
+        if (uOpticalGlow > 0.001) {
+            vec2 gOff = uTexelSize * 2.5;
+            vec3 g1 = max(texture2D(uTexSampler, vTexSamplingCoord + vec2(-gOff.x, -gOff.y)).rgb - 0.72, 0.0);
+            vec3 g2 = max(texture2D(uTexSampler, vTexSamplingCoord + vec2( gOff.x, -gOff.y)).rgb - 0.72, 0.0);
+            vec3 g3 = max(texture2D(uTexSampler, vTexSamplingCoord + vec2(-gOff.x,  gOff.y)).rgb - 0.72, 0.0);
+            vec3 g4 = max(texture2D(uTexSampler, vTexSamplingCoord + vec2( gOff.x,  gOff.y)).rgb - 0.72, 0.0);
+            vec3 glow = ((g1 + g2 + g3 + g4) * 0.25) / 0.28;
+            finalRgb += glow * uOpticalGlow * 0.32;
+        }
+        if (uFilmGrain > 0.001 && uHdrMode < 0.5) {
+            vec2 pxG = vTexSamplingCoord / max(uTexelSize, vec2(0.0001));
+            float gn = (hash12(pxG) + hash12(pxG + vec2(31.7, 19.3)) - 1.0);
+            float midWeight = clamp(1.0 - abs(luma(finalRgb) - 0.5) * 1.6, 0.0, 1.0);
+            finalRgb += vec3(gn * uFilmGrain * 0.042 * midWeight);
+        }
+
         // 5) Sub-LSB triangular dithering to prevent 8-bit gradient banding on social re-encoders.
         if (uAntiBanding > 0.5 && uHdrMode < 0.5) {
             vec2 px = vTexSamplingCoord / max(uTexelSize, vec2(0.0001));
@@ -618,6 +641,8 @@ object VideoEffectsFactory {
             warmth = options.warmthStrength,
             contrast = options.contrastStrength,
             shadows = options.shadowsStrength,
+            filmGrain = options.filmGrainStrength,
+            opticalGlow = options.opticalGlowStrength,
             antiBanding = options.antiBanding,
             splitX = -1f,
             showOriginalOnly = false,

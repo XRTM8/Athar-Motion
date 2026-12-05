@@ -23,14 +23,14 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests and lint
-        run: chmod +x gradlew && ./gradlew testDebugUnitTest lintDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew testGithubDebugUnitTest lintGithubDebug --no-daemon
       - name: Build arm64-v8a and universal APKs
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleGithubRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: upscale-android-release-input
           path: |
-            app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
-            app/build/outputs/apk/release/app-universal-release-unsigned.apk
+            app/build/outputs/apk/github/release/app-github-arm64-v8a-release-unsigned.apk
+            app/build/outputs/apk/github/release/app-github-universal-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14

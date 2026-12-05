@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.xrtm8.upscale.BuildConfig
 import com.xrtm8.upscale.UpscaleApp
 import com.xrtm8.upscale.data.PreferencesStore
 import com.xrtm8.upscale.data.SavedProjectSession
@@ -187,10 +188,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
 
-            delay(1_500L)
-            val elapsed = System.currentTimeMillis() - prefs.lastUpdateCheckMs()
-            if (elapsed >= 6L * 3600L * 1000L) {
-                checkForUpdates(manual = false)
+            if (BuildConfig.ENABLE_SELF_UPDATE) {
+                delay(1_500L)
+                val elapsed = System.currentTimeMillis() - prefs.lastUpdateCheckMs()
+                if (elapsed >= 6L * 3600L * 1000L) {
+                    checkForUpdates(manual = false)
+                }
             }
         }
 
@@ -293,6 +296,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun checkForUpdates(manual: Boolean = true) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
         val current = _uiState.value.updateStatus
         if (current is UpdateStatus.Checking || current is UpdateStatus.Downloading) return
         if (manual) {
@@ -477,6 +481,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             warmthStrength = opts.warmthStrength,
             contrastStrength = opts.contrastStrength,
             shadowsStrength = opts.shadowsStrength,
+            filmGrainStrength = opts.filmGrainStrength,
+            opticalGlowStrength = opts.opticalGlowStrength,
         )
         _uiState.update { state ->
             val next = (listOf(preset) + state.customPresets).take(12)
@@ -831,6 +837,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 warmth = options.warmthStrength,
                 contrast = options.contrastStrength,
                 shadows = options.shadowsStrength,
+                filmGrain = options.filmGrainStrength,
+                opticalGlow = options.opticalGlowStrength,
                 antiBanding = options.antiBanding,
                 simulateCompression = simulateCompression && !showingExportedResult && !holdOriginal,
                 splitX = if (splitEnabled && !showingExportedResult && !holdOriginal) splitPos else -1f,

@@ -299,4 +299,48 @@ object MediaInspector {
             runCatching { retriever.release() }
         }
     }.getOrNull()
+
+    fun extractAudioWaveform(
+        context: Context,
+        uriString: String,
+        durationMs: Long,
+        barCount: Int = 42,
+    ): List<Float> = runCatching {
+        if (durationMs <= 0L || barCount <= 0) return emptyList()
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, uriString.toUri(), null)
+            val audioTrackIdx = (0 until extractor.trackCount).firstOrNull { idx ->
+                extractor.getTrackFormat(idx).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: return emptyList()
+            extractor.selectTrack(audioTrackIdx)
+
+            val raw = FloatArray(barCount)
+            var maxEnergy = 1f
+            for (i in 0 until barCount) {
+                val timeUs = (durationMs * 1_000L * i.toFloat() / barCount.toFloat()).toLong().coerceAtLeast(0L)
+                extractor.seekTo(timeUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                var sumBytes = 0L
+                var count = 0
+                for (p in 0 until 4) {
+                    val sampleSize = extractor.sampleSize
+                    if (sampleSize <= 0) break
+                    sumBytes += sampleSize
+                    count++
+                    if (!extractor.advance()) break
+                }
+                val avg = if (count > 0) sumBytes.toFloat() / count.toFloat() else 0f
+                raw[i] = avg
+                if (avg > maxEnergy) maxEnergy = avg
+            }
+            val minEnergy = raw.minOrNull() ?: 0f
+            val span = (maxEnergy - minEnergy).coerceAtLeast(1f)
+            List(barCount) { idx ->
+                val norm = ((raw[idx] - minEnergy) / span).coerceIn(0.08f, 1f)
+                norm
+            }
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }.getOrDefault(emptyList())
 }

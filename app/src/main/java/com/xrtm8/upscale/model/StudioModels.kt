@@ -164,6 +164,8 @@ data class CustomPreset(
     val warmthStrength: Float,
     val contrastStrength: Float,
     val shadowsStrength: Float,
+    val filmGrainStrength: Float = 0f,
+    val opticalGlowStrength: Float = 0f,
 )
 
 data class ExportOptions(
@@ -185,6 +187,8 @@ data class ExportOptions(
     val warmthStrength: Float = 0f,
     val contrastStrength: Float = 0.10f,
     val shadowsStrength: Float = 0f,
+    val filmGrainStrength: Float = 0f,
+    val opticalGlowStrength: Float = 0f,
     val antiBanding: Boolean = true,
     val audioNormalize: Boolean = true,
     val muteAudio: Boolean = false,
@@ -208,6 +212,8 @@ data class ExportOptions(
         warmthStrength = custom.warmthStrength.coerceIn(-1f, 1f),
         contrastStrength = custom.contrastStrength.coerceIn(-1f, 1f),
         shadowsStrength = custom.shadowsStrength.coerceIn(-1f, 1f),
+        filmGrainStrength = custom.filmGrainStrength.coerceIn(0f, 1f),
+        opticalGlowStrength = custom.opticalGlowStrength.coerceIn(0f, 1f),
     )
 
     fun withPreset(targetPreset: EnhancementPreset): ExportOptions = when (targetPreset) {
@@ -223,6 +229,8 @@ data class ExportOptions(
             warmthStrength = 0f,
             contrastStrength = 0.10f,
             shadowsStrength = 0f,
+            filmGrainStrength = 0f,
+            opticalGlowStrength = 0f,
         )
         EnhancementPreset.SOCIAL_POP -> copy(
             preset = EnhancementPreset.SOCIAL_POP,
@@ -236,6 +244,8 @@ data class ExportOptions(
             warmthStrength = 0.03f,
             contrastStrength = 0.20f,
             shadowsStrength = 0.04f,
+            filmGrainStrength = 0.06f,
+            opticalGlowStrength = 0.14f,
         )
         EnhancementPreset.CRISP_TEXT -> copy(
             preset = EnhancementPreset.CRISP_TEXT,
@@ -249,6 +259,8 @@ data class ExportOptions(
             warmthStrength = 0f,
             contrastStrength = 0.14f,
             shadowsStrength = 0.06f,
+            filmGrainStrength = 0f,
+            opticalGlowStrength = 0f,
         )
         EnhancementPreset.LOW_LIGHT -> copy(
             preset = EnhancementPreset.LOW_LIGHT,
@@ -262,6 +274,8 @@ data class ExportOptions(
             warmthStrength = 0.05f,
             contrastStrength = 0.06f,
             shadowsStrength = 0.34f,
+            filmGrainStrength = 0f,
+            opticalGlowStrength = 0f,
         )
         EnhancementPreset.CINEMA -> copy(
             preset = EnhancementPreset.CINEMA,
@@ -275,6 +289,8 @@ data class ExportOptions(
             warmthStrength = 0.15f,
             contrastStrength = 0.18f,
             shadowsStrength = -0.06f,
+            filmGrainStrength = 0.16f,
+            opticalGlowStrength = 0.24f,
         )
         EnhancementPreset.CUSTOM -> copy(preset = EnhancementPreset.CUSTOM)
     }
@@ -312,6 +328,8 @@ data class ExportOptions(
             warmthStrength = warmthStrength.coerceIn(-1f, 1f),
             contrastStrength = contrastStrength.coerceIn(-1f, 1f),
             shadowsStrength = shadowsStrength.coerceIn(-1f, 1f),
+            filmGrainStrength = filmGrainStrength.coerceIn(0f, 1f),
+            opticalGlowStrength = opticalGlowStrength.coerceIn(0f, 1f),
             cropOffsetX = cropOffsetX.coerceIn(-1f, 1f),
             cropOffsetY = cropOffsetY.coerceIn(-1f, 1f),
         )

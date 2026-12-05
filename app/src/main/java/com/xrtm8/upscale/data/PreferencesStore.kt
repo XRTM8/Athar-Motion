@@ -80,6 +80,8 @@ class PreferencesStore(context: Context) {
             warmthStrength = prefs.getFloat("warmthStrength", 0f).coerceIn(-1f, 1f),
             contrastStrength = prefs.getFloat("contrastStrength", 0.10f).coerceIn(-1f, 1f),
             shadowsStrength = prefs.getFloat("shadowsStrength", 0f).coerceIn(-1f, 1f),
+            filmGrainStrength = prefs.getFloat("filmGrainStrength", 0f).coerceIn(0f, 1f),
+            opticalGlowStrength = prefs.getFloat("opticalGlowStrength", 0f).coerceIn(0f, 1f),
             antiBanding = prefs.getBoolean("antiBanding", true),
             audioNormalize = prefs.getBoolean("audioNormalize", true),
             muteAudio = prefs.getBoolean("muteAudio", false),
@@ -109,6 +111,8 @@ class PreferencesStore(context: Context) {
             putFloat("warmthStrength", options.warmthStrength)
             putFloat("contrastStrength", options.contrastStrength)
             putFloat("shadowsStrength", options.shadowsStrength)
+            putFloat("filmGrainStrength", options.filmGrainStrength)
+            putFloat("opticalGlowStrength", options.opticalGlowStrength)
             putBoolean("antiBanding", options.antiBanding)
             putBoolean("audioNormalize", options.audioNormalize)
             putBoolean("muteAudio", options.muteAudio)
