@@ -24,15 +24,15 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class LiveShaderParams(
-    val deblock: Float = 0.25f,
-    val denoise: Float = 0.40f,
-    val detail: Float = 0.70f,
-    val clarity: Float = 0.28f,
-    val vibrance: Float = 0.14f,
+    val deblock: Float = 0.12f,
+    val denoise: Float = 0.18f,
+    val detail: Float = 0.68f,
+    val clarity: Float = 0.34f,
+    val vibrance: Float = 0.16f,
     val exposure: Float = 0f,
     val warmth: Float = 0f,
-    val contrast: Float = 0.04f,
-    val shadows: Float = 0.04f,
+    val contrast: Float = 0.10f,
+    val shadows: Float = 0f,
     val antiBanding: Boolean = true,
     val simulateCompression: Boolean = false,
     /**
@@ -521,14 +521,16 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
             float lShad = clamp(luma(toned), 0.0, 1.0);
             float shadowWeight = pow(1.0 - lShad, 2.2);
             if (uShadows > 0.0) {
-                // Soft screen-like lift that recovers pure dark shadows gently without washing out blacks.
-                toned = toned + (1.0 - toned) * (toned + 0.08) * (uShadows * 0.45 * shadowWeight);
+                // Black-anchored lift: keeps pure blacks deep (#000000) while recovering shadow detail.
+                float blackAnchor = smoothstep(0.015, 0.12, lShad);
+                toned = toned + (1.0 - toned) * toned * (uShadows * 0.55 * shadowWeight * blackAnchor);
             } else {
-                toned = toned * (1.0 + uShadows * 0.45 * shadowWeight);
+                toned = toned * (1.0 + uShadows * 0.50 * shadowWeight);
             }
         }
         if (abs(uContrast) > 0.001) {
-            toned = (toned - 0.5) * (1.0 + uContrast * 0.45) + 0.5;
+            vec3 pivot = (toned - 0.48) * (1.0 + uContrast * 0.52) + 0.48;
+            toned = mix(toned, pivot, 0.90);
         }
         if (abs(uWarmth) > 0.001) {
             float lTone = clamp(luma(toned), 0.0, 1.0);
@@ -626,24 +628,23 @@ object VideoEffectsFactory {
             effects += CleanupGlEffect(paramsProvider = { exportParams }, isLivePreview = false)
         }
 
-        // Pass 2: 16-tap Catmull-Rom Bicubic Resampler with anti-ringing clamp to target fitted dimensions.
+        // Pass 2: Scale to target resolution BEFORE CAS so sharpening works on the final pixel grid
+        // (even when downscaling 4K -> 1080p).
         effects += BicubicScaleGlEffect(
             maxTargetWidth = plan.targetWidth,
             maxTargetHeight = plan.targetHeight,
             paramsProvider = { exportParams },
             isLivePreview = false,
         )
-
-        // Pass 3: Target-resolution CAS Detail + Tone + Vibrance + Anti-banding dither (before black-bar padding).
-        effects += UpscaleGlEffect(paramsProvider = { exportParams }, isLivePreview = false)
-
-        // Pass 4: Exact final canvas dimensions (adds pure black #000000 bars in CONTAIN without touching video tones).
         val layout = if (options.framing == FramingMode.COVER) {
             Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
         } else {
             Presentation.LAYOUT_SCALE_TO_FIT
         }
         effects += Presentation.createForWidthAndHeight(plan.targetWidth, plan.targetHeight, layout)
+
+        // Pass 3: Target-resolution CAS Detail + Tone + Vibrance + Anti-banding dither.
+        effects += UpscaleGlEffect(paramsProvider = { exportParams }, isLivePreview = false)
         return effects
     }
 

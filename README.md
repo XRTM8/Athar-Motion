@@ -4,7 +4,7 @@
 
 > أُرشف إصدار سطح المكتب السابق (Rust / Tauri `0.3.0`) في الفرع `legacy-tauri` والوسم `archive/tauri-v0.3`.
 
-## ما يقدمه الاستوديو (v1.1.0)
+## ما يقدمه الاستوديو (v1.1.1)
 
 - **محرك ترقية OpenGL ES متعدد المراحل (100% تطابق بين المعاينة والتصدير):**
   - **Pass 1 (`CleanupGlEffect`):** إزالة آثار الضغط (`Deblock`) وتنظيف الضوضاء الواعي بالحواف (`Bilateral Denoise`) عند دقة المصدر قبل أي تكبير.
@@ -28,7 +28,7 @@
 ./gradlew testDebugUnitTest lintDebug assembleRelease
 ```
 
-لتوقيع حزمتَي الإصدار (`arm64-v8a` و`universal`) والتحقق من الشهادة الدائمة (`com.xrtm8.upscale`، `versionCode = 1001000`):
+لتوقيع حزمتَي الإصدار (`arm64-v8a` و`universal`) والتحقق من الشهادة الدائمة (`com.xrtm8.upscale`، `versionCode = 1001001`):
 
 ```powershell
 .\scripts\sign-release.ps1

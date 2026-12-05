@@ -59,31 +59,35 @@ class PreferencesStore(context: Context) {
         prefs.edit { putLong("dismissedUpdateVersionCode", versionCode) }
     }
 
-    fun loadOptions(): ExportOptions = ExportOptions(
-        platform = enumValueOrDefault(prefs.getString("platform", null), PlatformPreset.INSTAGRAM),
-        postFormat = enumValueOrDefault(prefs.getString("postFormat", null), PostFormat.REEL),
-        quality = enumValueOrDefault(prefs.getString("quality", null), QualityMode.MAXIMUM),
-        framing = enumValueOrDefault(prefs.getString("framing", null), FramingMode.CONTAIN),
-        resolution = enumValueOrDefault(prefs.getString("resolution", null), OutputResolution.FHD_1080P),
-        codec = enumValueOrDefault(prefs.getString("codec", null), VideoCodecChoice.H264),
-        targetFps = enumValueOrDefault(prefs.getString("targetFps", null), TargetFps.SOURCE),
-        preset = enumValueOrDefault(prefs.getString("preset", null), EnhancementPreset.NATURAL),
-        activeCustomPresetId = prefs.getString("activeCustomPresetId", null),
-        deblockStrength = prefs.getFloat("deblockStrength", 0.25f).coerceIn(0f, 1f),
-        denoiseStrength = prefs.getFloat("denoiseStrength", 0.40f).coerceIn(0f, 1f),
-        detailStrength = prefs.getFloat("detailStrength", 0.70f).coerceIn(0f, 1f),
-        clarityStrength = prefs.getFloat("clarityStrength", 0.28f).coerceIn(0f, 1f),
-        vibranceStrength = prefs.getFloat("vibranceStrength", 0.14f).coerceIn(0f, 1f),
-        exposureStrength = prefs.getFloat("exposureStrength", 0f).coerceIn(-1f, 1f),
-        warmthStrength = prefs.getFloat("warmthStrength", 0f).coerceIn(-1f, 1f),
-        contrastStrength = prefs.getFloat("contrastStrength", 0.04f).coerceIn(-1f, 1f),
-        shadowsStrength = prefs.getFloat("shadowsStrength", 0.04f).coerceIn(-1f, 1f),
-        antiBanding = prefs.getBoolean("antiBanding", true),
-        audioNormalize = prefs.getBoolean("audioNormalize", true),
-        muteAudio = prefs.getBoolean("muteAudio", false),
-        audioQuality = enumValueOrDefault(prefs.getString("audioQuality", null), AudioQuality.AAC_192),
-        keepHdr = prefs.getBoolean("keepHdr", false),
-    )
+    fun loadOptions(): ExportOptions {
+        val loadedPreset = enumValueOrDefault(prefs.getString("preset", null), EnhancementPreset.NATURAL)
+        val base = ExportOptions(
+            platform = enumValueOrDefault(prefs.getString("platform", null), PlatformPreset.INSTAGRAM),
+            postFormat = enumValueOrDefault(prefs.getString("postFormat", null), PostFormat.REEL),
+            quality = enumValueOrDefault(prefs.getString("quality", null), QualityMode.MAXIMUM),
+            framing = enumValueOrDefault(prefs.getString("framing", null), FramingMode.CONTAIN),
+            resolution = enumValueOrDefault(prefs.getString("resolution", null), OutputResolution.FHD_1080P),
+            codec = enumValueOrDefault(prefs.getString("codec", null), VideoCodecChoice.H264),
+            targetFps = enumValueOrDefault(prefs.getString("targetFps", null), TargetFps.SOURCE),
+            preset = loadedPreset,
+            activeCustomPresetId = prefs.getString("activeCustomPresetId", null),
+            deblockStrength = prefs.getFloat("deblockStrength", 0.12f).coerceIn(0f, 1f),
+            denoiseStrength = prefs.getFloat("denoiseStrength", 0.18f).coerceIn(0f, 1f),
+            detailStrength = prefs.getFloat("detailStrength", 0.68f).coerceIn(0f, 1f),
+            clarityStrength = prefs.getFloat("clarityStrength", 0.34f).coerceIn(0f, 1f),
+            vibranceStrength = prefs.getFloat("vibranceStrength", 0.16f).coerceIn(0f, 1f),
+            exposureStrength = prefs.getFloat("exposureStrength", 0f).coerceIn(-1f, 1f),
+            warmthStrength = prefs.getFloat("warmthStrength", 0f).coerceIn(-1f, 1f),
+            contrastStrength = prefs.getFloat("contrastStrength", 0.10f).coerceIn(-1f, 1f),
+            shadowsStrength = prefs.getFloat("shadowsStrength", 0f).coerceIn(-1f, 1f),
+            antiBanding = prefs.getBoolean("antiBanding", true),
+            audioNormalize = prefs.getBoolean("audioNormalize", true),
+            muteAudio = prefs.getBoolean("muteAudio", false),
+            audioQuality = enumValueOrDefault(prefs.getString("audioQuality", null), AudioQuality.AAC_192),
+            keepHdr = prefs.getBoolean("keepHdr", false),
+        )
+        return if (loadedPreset != EnhancementPreset.CUSTOM) base.withPreset(loadedPreset) else base
+    }
 
     fun saveOptions(options: ExportOptions) {
         prefs.edit {
