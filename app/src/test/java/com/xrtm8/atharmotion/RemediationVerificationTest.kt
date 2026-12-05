@@ -4,6 +4,7 @@ import com.xrtm8.atharmotion.engine.AppUpdater
 import com.xrtm8.atharmotion.engine.AtharProjectBridge
 import com.xrtm8.atharmotion.engine.Biquad
 import com.xrtm8.atharmotion.engine.PureArabicKashida
+import com.xrtm8.atharmotion.model.AtmosphereMask
 import com.xrtm8.atharmotion.model.DeviceCapabilities
 import com.xrtm8.atharmotion.model.ExportOptions
 import com.xrtm8.atharmotion.model.ExportPlanCalculator
@@ -200,15 +201,19 @@ class RemediationVerificationTest {
     }
 
     @Test
-    fun atharProjectBridgeReadsAndWritesV2CanvasSchema() {
+    fun atharProjectBridgeReadsAndWritesV3Schema() {
         val layer = VideoTextLayer(
             id = "l1",
             text = "أثر موشن",
+            fontKey = "alkalami",
             backdropAlpha = 0.55f,
             kashidaMode = KashidaMode.SMART,
             lineHeightMult = 1.3f,
             curveAmount = 0.25f,
-            spans = listOf(TextWordSpan(wordIndex = 0, colorArgb = 0xFFD4AF37.toInt(), scaleFactor = 1.1f)),
+            startMs = 500L,
+            endMs = 3_200L,
+            animationMode = TextAnimationMode.SLIDE_UP,
+            spans = listOf(TextWordSpan(wordIndex = 1, colorArgb = 0xFFD4AF37.toInt(), scaleFactor = 1.1f)),
         )
         val options = ExportOptions(
             postFormat = PostFormat.FEED,
@@ -217,11 +222,17 @@ class RemediationVerificationTest {
             highlightWarmth = 0.6f,
             proceduralPattern = ProceduralPattern.ISLAMIC_STAR,
             proceduralPatternAlpha = 0.35f,
+            kenBurnsMode = KenBurnsMode.ZOOM_IN,
+            atmosphereMask = AtmosphereMask.OLIVE,
+            atmosphereMaskOpacity = 0.65f,
+            playbackSpeed = 1.5f,
             textLayers = listOf(layer),
         )
         val exportedJson = AtharProjectBridge.buildExportJson(options, "Ecosystem Test")
-        assertEquals(2, exportedJson.optInt("athar_schema_version"))
+        assertEquals(3, exportedJson.optInt("athar_schema_version"))
+        assertEquals("graphics_only", exportedJson.optString("overlay_mode"))
         assertTrue(exportedJson.has("canvas"))
+        assertTrue(exportedJson.has("motion"))
 
         val parsed = AtharProjectBridge.parseProjectJson(exportedJson)
         assertEquals("Ecosystem Test", parsed.title)
@@ -231,9 +242,19 @@ class RemediationVerificationTest {
         assertEquals(0.4f, parsed.shadowWarmth, 0.05f)
         assertEquals(-0.3f, parsed.midtoneTint, 0.05f)
         assertEquals(0.6f, parsed.highlightWarmth, 0.05f)
+        assertEquals(KenBurnsMode.ZOOM_IN, parsed.kenBurnsMode)
+        assertEquals(AtmosphereMask.OLIVE, parsed.atmosphereMask)
+        assertEquals(0.65f, parsed.atmosphereMaskOpacity ?: 0f, 0.02f)
+        assertEquals(1.5f, parsed.playbackSpeed ?: 0f, 0.02f)
         assertEquals(1, parsed.textLayers.size)
-        assertEquals(0.55f, parsed.textLayers.first().backdropAlpha, 0.02f)
-        assertEquals(0.25f, parsed.textLayers.first().curveAmount, 0.02f)
-        assertEquals(1, parsed.textLayers.first().spans.size)
+        val parsedLayer = parsed.textLayers.first()
+        assertEquals("alkalami", parsedLayer.fontKey)
+        assertEquals(500L, parsedLayer.startMs)
+        assertEquals(3_200L, parsedLayer.endMs)
+        assertEquals(TextAnimationMode.SLIDE_UP, parsedLayer.animationMode)
+        assertEquals(0.55f, parsedLayer.backdropAlpha, 0.02f)
+        assertEquals(0.25f, parsedLayer.curveAmount, 0.02f)
+        assertEquals(1, parsedLayer.spans.size)
+        assertEquals(1, parsedLayer.spans.first().wordIndex)
     }
 }

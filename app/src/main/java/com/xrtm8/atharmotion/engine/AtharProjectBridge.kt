@@ -5,16 +5,20 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
+import com.xrtm8.atharmotion.model.AtmosphereMask
 import com.xrtm8.atharmotion.model.EnhancementPreset
 import com.xrtm8.atharmotion.model.ExportOptions
+import com.xrtm8.atharmotion.model.KenBurnsMode
 import com.xrtm8.atharmotion.model.PostFormat
 import com.xrtm8.atharmotion.model.ProceduralPattern
+import com.xrtm8.atharmotion.model.TextAnimationMode
 import com.xrtm8.atharmotion.model.VideoTextLayer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -42,6 +46,11 @@ data class ImportedAtharProject(
     val textLayers: List<VideoTextLayer> = emptyList(),
     val overlayPngPath: String?,
     val thumbnailPngPath: String?,
+    val kenBurnsMode: KenBurnsMode? = null,
+    val atmosphereMask: AtmosphereMask? = null,
+    val atmosphereMaskOpacity: Float? = null,
+    val playbackSpeed: Float? = null,
+    val overlayMode: String = "full_baked",
 )
 
 /**
@@ -95,9 +104,9 @@ object AtharProjectBridge {
                                 outFile.writeBytes(bytes)
                                 overlayPath = outFile.absolutePath
                             }
-                            name == "thumbnail.png" -> {
+                            name == "thumbnail.png" || name == "thumbnail.webp" -> {
                                 val bytes = readBounded(zip, MAX_IMAGE_BYTES)
-                                val outFile = File(workDir, "thumbnail.png")
+                                val outFile = File(workDir, name)
                                 outFile.writeBytes(bytes)
                                 thumbPath = outFile.absolutePath
                             }
@@ -205,7 +214,21 @@ object AtharProjectBridge {
         }
         val proceduralPatternAlpha = canvas.optDouble("pattern_opacity", 0.25).toFloat().coerceIn(0.05f, 1f)
 
-        val parsedLayers = parseAtharLayers(canvas, importedFontKeys)
+        val motionObj = json.optJSONObject("motion")
+        val layerTimings = motionObj?.optJSONObject("layer_timings")
+        val parsedLayers = parseAtharLayers(canvas, importedFontKeys, layerTimings)
+
+        val kenBurns = motionObj?.optString("ken_burns_mode", "")?.let { name ->
+            KenBurnsMode.entries.firstOrNull { it.name == name }
+        }
+        val atmMask = motionObj?.optString("atmosphere_mask", "")?.let { name ->
+            AtmosphereMask.entries.firstOrNull { it.name == name }
+        }
+        val atmOpacity = motionObj?.takeIf { it.has("atmosphere_mask_opacity") }
+            ?.optDouble("atmosphere_mask_opacity", 0.7)?.toFloat()?.coerceIn(0.1f, 1f)
+        val speed = motionObj?.takeIf { it.has("playback_speed") }
+            ?.optDouble("playback_speed", 1.0)?.toFloat()?.coerceIn(0.5f, 2.0f)
+        val overlayMode = json.optString("overlay_mode", "full_baked").ifBlank { "full_baked" }
 
         return ImportedAtharProject(
             title = title,
@@ -230,12 +253,18 @@ object AtharProjectBridge {
             textLayers = parsedLayers,
             overlayPngPath = overlayPath,
             thumbnailPngPath = thumbPath,
+            kenBurnsMode = kenBurns,
+            atmosphereMask = atmMask,
+            atmosphereMaskOpacity = atmOpacity,
+            playbackSpeed = speed,
+            overlayMode = overlayMode,
         )
     }
 
     private fun parseAtharLayers(
         json: JSONObject,
         importedFontKeys: Map<String, String>,
+        layerTimings: JSONObject? = null,
     ): List<VideoTextLayer> {
         val arr = json.optJSONArray("layers") ?: return emptyList()
         val result = mutableListOf<VideoTextLayer>()
@@ -249,7 +278,9 @@ object AtharProjectBridge {
             val customFontPath = obj.optString("custom_font_path", "").trim()
             val customFileKey = File(customFontPath).name
             val selectedFont = obj.optString("selected_font", "")
-            val resolvedFontKey = importedFontKeys[customFileKey]
+            val atharFontKey = obj.optString("athar_font_key", "").trim()
+            val resolvedFontKey = atharFontKey.takeIf { it.isNotBlank() }
+                ?: importedFontKeys[customFileKey]
                 ?: importedFontKeys[customFontName]
                 ?: when {
                     selectedFont.contains("BOLD", ignoreCase = true) -> "tajawal_bold"
@@ -265,23 +296,38 @@ object AtharProjectBridge {
             val kashidaModeName = obj.optString("kashida_mode", "")
             val kashidaMode = com.xrtm8.atharmotion.model.KashidaMode.entries.firstOrNull { it.name == kashidaModeName }
                 ?: com.xrtm8.atharmotion.model.KashidaMode.SMART
-            val spansArr = obj.optJSONArray("word_spans") ?: obj.optJSONArray("text_spans")
+            val spansArr = obj.optJSONArray("text_spans") ?: obj.optJSONArray("word_spans")
+            val wordRanges = computeWordCharRanges(text)
             val parsedSpans = buildList {
                 if (spansArr != null) {
                     for (j in 0 until spansArr.length()) {
                         val sObj = spansArr.optJSONObject(j) ?: continue
-                        val wi = if (sObj.has("wordIndex")) sObj.optInt("wordIndex", -1) else sObj.optInt("word_index", -1)
+                        val wi = when {
+                            sObj.has("wordIndex") -> sObj.optInt("wordIndex", -1)
+                            sObj.has("word_index") -> sObj.optInt("word_index", -1)
+                            sObj.has("s") && sObj.has("e") -> {
+                                val sChar = sObj.optInt("s", -1)
+                                wordRanges.indexOfFirst { range -> sChar in range }
+                            }
+                            else -> -1
+                        }
                         if (wi < 0) continue
                         val cVal = when {
                             sObj.has("colorArgb") -> sObj.optInt("colorArgb", 0xFFD4AF37.toInt())
+                            sObj.has("tc") -> sObj.optLong("tc", 0xFFD4AF37L).toInt()
                             sObj.has("color") -> sObj.optLong("color", 0xFFD4AF37L).toInt()
                             else -> 0xFFD4AF37.toInt()
                         }
+                        val scVal = when {
+                            sObj.has("scale") -> sObj.optDouble("scale", 1.0)
+                            sObj.has("sc") -> sObj.optDouble("sc", 1.0)
+                            else -> 1.0
+                        }.toFloat().coerceIn(0.6f, 2.0f)
                         add(
                             com.xrtm8.atharmotion.model.TextWordSpan(
                                 wordIndex = wi,
                                 colorArgb = cVal,
-                                scaleFactor = sObj.optDouble("scale", 1.0).toFloat().coerceIn(0.6f, 2.0f),
+                                scaleFactor = scVal,
                             ),
                         )
                     }
@@ -298,8 +344,18 @@ object AtharProjectBridge {
                 (obj.optDouble("curve_angle", 0.0).toFloat() / 180f).coerceIn(-1f, 1f)
             } else 0f
 
+            val layerId = obj.optString("id").ifBlank { UUID.randomUUID().toString() }
+            val timingObj = layerTimings?.optJSONObject(layerId)
+            val animMode = timingObj?.optString("animation_mode", "")?.let { name ->
+                TextAnimationMode.entries.firstOrNull { it.name == name }
+            } ?: TextAnimationMode.NONE
+            val startMs = timingObj?.optLong("start_ms", 0L)?.coerceAtLeast(0L) ?: 0L
+            val endMs = if (timingObj != null && timingObj.has("end_ms") && !timingObj.isNull("end_ms")) {
+                timingObj.optLong("end_ms").coerceAtLeast(startMs + 200L)
+            } else null
+
             result += VideoTextLayer(
-                id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                id = layerId,
                 text = text,
                 fontKey = resolvedFontKey,
                 fontSizeSp = obj.optDouble("font_size", 28.0).toFloat().coerceIn(14f, 80f),
@@ -319,6 +375,9 @@ object AtharProjectBridge {
                 normY = (0.5f + obj.optDouble("norm_offset_y", 0.0).toFloat()).coerceIn(0.05f, 0.95f),
                 rotationDeg = obj.optDouble("rotation_angle", 0.0).toFloat(),
                 scale = obj.optDouble("scale_factor", 1.0).toFloat().coerceIn(0.4f, 3.5f),
+                startMs = startMs,
+                endMs = endMs,
+                animationMode = animMode,
             )
         }
         return result
@@ -347,9 +406,13 @@ object AtharProjectBridge {
             highlightWarmth = if (kotlin.math.abs(project.highlightWarmth) > 0.01f) project.highlightWarmth else base.highlightWarmth,
             proceduralPattern = if (project.proceduralPattern != ProceduralPattern.NONE) project.proceduralPattern else base.proceduralPattern,
             proceduralPatternAlpha = if (project.proceduralPattern != ProceduralPattern.NONE) project.proceduralPatternAlpha else base.proceduralPatternAlpha,
+            kenBurnsMode = project.kenBurnsMode ?: base.kenBurnsMode,
+            atmosphereMask = project.atmosphereMask ?: base.atmosphereMask,
+            atmosphereMaskOpacity = project.atmosphereMaskOpacity ?: base.atmosphereMaskOpacity,
+            playbackSpeed = project.playbackSpeed ?: base.playbackSpeed,
             textLayers = if (hasEditableLayers) project.textLayers else base.textLayers,
             // Avoid double-drawing text when editable layers were imported directly.
-            atharOverlayEnabled = !hasEditableLayers && project.overlayPngPath != null,
+            atharOverlayEnabled = (project.overlayMode == "graphics_only" || !hasEditableLayers) && project.overlayPngPath != null,
         )
     }
 
@@ -413,6 +476,33 @@ object AtharProjectBridge {
         context.startActivity(target)
     }
 
+    private fun writeStoredZipEntry(zip: ZipOutputStream, name: String, bytes: ByteArray) {
+        val crc = CRC32().apply { update(bytes) }.value
+        val entry = ZipEntry(name).apply {
+            method = ZipEntry.STORED
+            size = bytes.size.toLong()
+            compressedSize = bytes.size.toLong()
+            this.crc = crc
+        }
+        zip.putNextEntry(entry)
+        zip.write(bytes)
+        zip.closeEntry()
+    }
+
+    private fun computeWordCharRanges(text: String): List<IntRange> {
+        val ranges = mutableListOf<IntRange>()
+        var idx = 0
+        val len = text.length
+        while (idx < len) {
+            while (idx < len && text[idx].isWhitespace()) idx++
+            if (idx >= len) break
+            val start = idx
+            while (idx < len && !text[idx].isWhitespace()) idx++
+            ranges += start until idx
+        }
+        return ranges
+    }
+
     private fun writeAtharArchive(
         context: Context,
         options: ExportOptions,
@@ -422,30 +512,42 @@ object AtharProjectBridge {
         val json = buildExportJson(options, title)
         outStream.use { rawOut ->
             ZipOutputStream(rawOut).use { zip ->
+                // 1) Manifest first (DEFLATED) for instant metadata inspection.
                 zip.putNextEntry(ZipEntry("project.json"))
                 zip.write(json.toString(2).toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
 
                 if (options.textLayers.isNotEmpty()) {
+                    // 2) Fast 512px WebP thumbnail (STORED, no redundant recompression).
                     val (exportW, exportH) = com.xrtm8.atharmotion.model.ExportPlanCalculator.targetDimensions(
                         format = options.postFormat,
                         resolution = com.xrtm8.atharmotion.model.OutputResolution.FHD_1080P,
                     )
-                    val overlayBmp = TextOverlayRenderer.renderFrameBitmap(
+                    val scale = 512f / maxOf(exportW, exportH).coerceAtLeast(1)
+                    val thumbW = (exportW * scale).toInt().coerceAtLeast(64)
+                    val thumbH = (exportH * scale).toInt().coerceAtLeast(64)
+                    val thumbBmp = TextOverlayRenderer.renderFrameBitmap(
                         context = context,
                         layers = options.textLayers,
-                        width = exportW,
-                        height = exportH,
+                        width = thumbW,
+                        height = thumbH,
                         positionMs = 0L,
                     )
                     try {
-                        zip.putNextEntry(ZipEntry("overlay.png"))
-                        overlayBmp.compress(Bitmap.CompressFormat.PNG, 100, zip)
-                        zip.closeEntry()
+                        val baos = ByteArrayOutputStream()
+                        val fmt = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            Bitmap.CompressFormat.WEBP_LOSSY
+                        } else {
+                            @Suppress("DEPRECATION")
+                            Bitmap.CompressFormat.WEBP
+                        }
+                        thumbBmp.compress(fmt, 85, baos)
+                        writeStoredZipEntry(zip, "thumbnail.webp", baos.toByteArray())
                     } finally {
-                        overlayBmp.recycle()
+                        thumbBmp.recycle()
                     }
 
+                    // 3) Custom fonts (STORED).
                     val fontsDir = File(context.filesDir, "fonts")
                     options.textLayers
                         .map { it.fontKey }
@@ -457,9 +559,7 @@ object AtharProjectBridge {
                                 fontFile.canonicalPath.startsWith(fontsDir.canonicalPath + File.separator)
                             }.getOrDefault(false)
                             if (isContained && fontFile.exists() && fontFile.isFile) {
-                                zip.putNextEntry(ZipEntry("fonts/${fontFile.name}"))
-                                fontFile.inputStream().use { it.copyTo(zip) }
-                                zip.closeEntry()
+                                writeStoredZipEntry(zip, "fonts/${fontFile.name}", fontFile.readBytes())
                             }
                         }
                 }
@@ -482,7 +582,9 @@ object AtharProjectBridge {
             else -> "NONE"
         }
         val layersArr = JSONArray()
+        val timingsObj = JSONObject()
         options.textLayers.forEach { layer ->
+            val wordRanges = computeWordCharRanges(layer.text)
             layersArr.put(
                 JSONObject().apply {
                     put("id", layer.id)
@@ -492,18 +594,31 @@ object AtharProjectBridge {
                     put("kashida_mode", layer.kashidaMode.name)
                     put("line_height_mult", layer.lineHeightMult.toDouble())
                     put("curve_amount", layer.curveAmount.toDouble())
+                    put("is_curved", kotlin.math.abs(layer.curveAmount) > 0.05f)
+                    put("curve_angle", (layer.curveAmount * 180f).toDouble())
                     put("backdrop_alpha", layer.backdropAlpha.toDouble())
+                    put("enable_glass_backdrop", layer.backdropAlpha > 0.01f)
+                    put("glass_backdrop_opacity", layer.backdropAlpha.toDouble())
+                    put("glass_backdrop_color", layer.backdropColorArgb.toLong() and 0xFFFFFFFFL)
                     put("balance_lines", layer.balanceLines)
+                    put("athar_font_key", layer.fontKey)
                     if (layer.spans.isNotEmpty()) {
                         put(
-                            "word_spans",
+                            "text_spans",
                             JSONArray().apply {
                                 layer.spans.forEach { sp ->
+                                    val range = wordRanges.getOrNull(sp.wordIndex)
                                     put(
                                         JSONObject().apply {
                                             put("wordIndex", sp.wordIndex)
                                             put("colorArgb", sp.colorArgb)
                                             put("scale", sp.scaleFactor.toDouble())
+                                            if (range != null) {
+                                                put("s", range.first)
+                                                put("e", range.last + 1)
+                                            }
+                                            put("tc", sp.colorArgb.toLong() and 0xFFFFFFFFL)
+                                            put("sc", sp.scaleFactor.toDouble())
                                         },
                                     )
                                 }
@@ -527,6 +642,16 @@ object AtharProjectBridge {
                     }
                 },
             )
+            if (layer.startMs > 0L || layer.endMs != null || layer.animationMode != TextAnimationMode.NONE) {
+                timingsObj.put(
+                    layer.id,
+                    JSONObject().apply {
+                        put("start_ms", layer.startMs)
+                        layer.endMs?.let { put("end_ms", it) }
+                        put("animation_mode", layer.animationMode.name)
+                    },
+                )
+            }
         }
         val hasGrading = kotlin.math.abs(options.shadowWarmth) > 0.01f ||
             kotlin.math.abs(options.midtoneTint) > 0.01f ||
@@ -560,14 +685,25 @@ object AtharProjectBridge {
                 put("active_layer_id", first.id)
             }
         }
+        val motionObj = JSONObject().apply {
+            put("ken_burns_mode", options.kenBurnsMode.name)
+            put("atmosphere_mask", options.atmosphereMask.name)
+            put("atmosphere_mask_opacity", options.atmosphereMaskOpacity.toDouble())
+            put("playback_speed", options.playbackSpeed.toDouble())
+            if (timingsObj.length() > 0) {
+                put("layer_timings", timingsObj)
+            }
+        }
         val nowMs = System.currentTimeMillis()
         return JSONObject().apply {
-            put("athar_schema_version", 2)
+            put("athar_schema_version", 3)
+            put("overlay_mode", "graphics_only")
             put("project_id", UUID.randomUUID().toString())
             put("title", title.ifBlank { "Athar Motion Project" })
             put("created_at", nowMs)
             put("updated_at", nowMs)
             put("canvas", canvasObj)
+            put("motion", motionObj)
         }
     }
 
