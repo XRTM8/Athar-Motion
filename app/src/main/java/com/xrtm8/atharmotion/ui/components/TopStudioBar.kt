@@ -79,16 +79,15 @@ fun TopStudioBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
                         .background(if (palette.isLight) StudioColors.WhiteSurfaceElevated else palette.surface)
                         .border(0.5.dp, palette.border, CircleShape)
@@ -102,25 +101,24 @@ fun TopStudioBar(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = strings.backToHome,
                         tint = palette.accentInk,
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (strings.isArabic) "أثر موشن" else "ATHAR MOTION",
                     color = palette.textPrimary,
-                    fontSize = if (strings.isArabic) 15.sp else 13.5.sp,
+                    fontSize = if (strings.isArabic) 14.sp else 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = if (strings.isArabic) 0.sp else 0.8.sp,
+                    letterSpacing = if (strings.isArabic) 0.sp else 0.5.sp,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (hasVideo) {
                     Row(
@@ -137,13 +135,13 @@ fun TopStudioBar(
                                 onUndo()
                             },
                             enabled = canUndo && !isLocked,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
                                 contentDescription = strings.undoLabel,
                                 tint = if (canUndo && !isLocked) palette.textPrimary else palette.textMuted.copy(alpha = 0.35f),
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                         IconButton(
@@ -152,13 +150,13 @@ fun TopStudioBar(
                                 onRedo()
                             },
                             enabled = canRedo && !isLocked,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Redo,
                                 contentDescription = strings.redoLabel,
                                 tint = if (canRedo && !isLocked) palette.textPrimary else palette.textMuted.copy(alpha = 0.35f),
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                         IconButton(
@@ -166,13 +164,13 @@ fun TopStudioBar(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleSafeZones()
                             },
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CropFree,
                                 contentDescription = strings.safeZones,
                                 tint = if (showSafeZones) palette.accentInk else palette.textSecondary,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(13.dp),
                             )
                         }
                         IconButton(
@@ -180,62 +178,62 @@ fun TopStudioBar(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleCleanPreview()
                             },
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Visibility,
                                 contentDescription = strings.compare,
                                 tint = palette.textSecondary,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                     }
-                }
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onPickVideo()
-                    },
-                    enabled = !isLocked,
-                    modifier = Modifier.size(28.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = strings.replaceVideo,
-                        tint = palette.textSecondary,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenBatch()
-                    },
-                    enabled = !isLocked,
-                    modifier = Modifier.size(28.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Layers,
-                        contentDescription = strings.batchQueue,
-                        tint = if (hasBatchItems) palette.accentInk else palette.textSecondary,
-                        modifier = Modifier.size(16.dp),
-                    )
+                } else {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPickVideo()
+                        },
+                        enabled = !isLocked,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = strings.replaceVideo,
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenBatch()
+                        },
+                        enabled = !isLocked,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Layers,
+                            contentDescription = strings.batchQueue,
+                            tint = if (hasBatchItems) palette.accentInk else palette.textSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
                 IconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleTheme()
                     },
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(26.dp),
                 ) {
                     Icon(
                         imageVector = if (palette.isLight) Icons.Default.DarkMode else Icons.Default.LightMode,
                         contentDescription = strings.toggleTheme,
                         tint = if (palette.isLight) palette.textPrimary else palette.accentInk,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                     )
                 }
-                Spacer(modifier = Modifier.width(2.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -244,22 +242,22 @@ fun TopStudioBar(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onExportClick()
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ArrowUpward,
                             contentDescription = null,
                             tint = if (hasVideo && !isLocked) StudioColors.PureWhite else palette.textMuted,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(13.dp),
                         )
                         Text(
                             text = if (strings.isArabic) "تصدير" else "Export",
                             color = if (hasVideo && !isLocked) StudioColors.PureWhite else palette.textMuted,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,

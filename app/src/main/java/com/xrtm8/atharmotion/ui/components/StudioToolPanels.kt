@@ -198,8 +198,9 @@ fun StudioConsoleDrawer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 250.dp)
-                .verticalScroll(rememberScrollState()),
+                .heightIn(max = 290.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AnimatedContent(

@@ -31,10 +31,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
@@ -232,24 +234,115 @@ fun StudioScreen(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         AnimatedVisibility(visible = !isCleanPreviewMode) {
-                            TopStudioBar(
-                                hasVideo = state.source != null,
-                                isLocked = state.isLocked,
-                                hasBatchItems = state.batchQueue.isNotEmpty(),
-                                strings = strings,
-                                onBackToHome = onNavigateHome,
-                                onPickVideo = onPickVideo,
-                                onOpenBatch = { onOpenSheet(StudioSheet.BATCH) },
-                                onToggleTheme = onToggleTheme,
-                                onToggleCleanPreview = { isCleanPreviewMode = true },
-                                onExportClick = onStartExport,
-                                canUndo = state.canUndo,
-                                canRedo = state.canRedo,
-                                showSafeZones = state.showSafeZones,
-                                onUndo = onUndo,
-                                onRedo = onRedo,
-                                onToggleSafeZones = onToggleSafeZones,
-                            )
+                            Column {
+                                TopStudioBar(
+                                    hasVideo = state.source != null,
+                                    isLocked = state.isLocked,
+                                    hasBatchItems = state.batchQueue.isNotEmpty(),
+                                    strings = strings,
+                                    onBackToHome = onNavigateHome,
+                                    onPickVideo = onPickVideo,
+                                    onOpenBatch = { onOpenSheet(StudioSheet.BATCH) },
+                                    onToggleTheme = onToggleTheme,
+                                    onToggleCleanPreview = { isCleanPreviewMode = true },
+                                    onExportClick = onStartExport,
+                                    canUndo = state.canUndo,
+                                    canRedo = state.canRedo,
+                                    showSafeZones = state.showSafeZones,
+                                    onUndo = onUndo,
+                                    onRedo = onRedo,
+                                    onToggleSafeZones = onToggleSafeZones,
+                                )
+                                if (state.source != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 2.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(palette.glass)
+                                            .border(0.5.dp, palette.border, RoundedCornerShape(16.dp))
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(palette.accentFill)
+                                                    .clickable(enabled = !state.isLocked) {
+                                                        onSelectDockTab(1)
+                                                    }
+                                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                            ) {
+                                                Text(
+                                                    text = if (strings.isArabic) "+ نص" else "+ Text",
+                                                    color = StudioColors.PureWhite,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                )
+                                            }
+                                            if (state.options.textLayers.isNotEmpty()) {
+                                                val activeIdx = state.options.textLayers.indexOfFirst { it.id == state.selectedTextLayerId }
+                                                    .let { if (it >= 0) it + 1 else 1 }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(palette.surface)
+                                                        .border(0.75.dp, palette.borderActive, RoundedCornerShape(10.dp))
+                                                        .clickable(enabled = !state.isLocked) {
+                                                            onSelectDockTab(1)
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                ) {
+                                                    Text(
+                                                        text = if (strings.isArabic) "نص $activeIdx" else "Text $activeIdx",
+                                                        color = palette.textPrimary,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            IconButton(
+                                                onClick = { onOpenSheet(StudioSheet.BATCH) },
+                                                enabled = !state.isLocked,
+                                                modifier = Modifier.size(28.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Layers,
+                                                    contentDescription = strings.batchQueue,
+                                                    tint = if (state.batchQueue.isNotEmpty()) palette.accentInk else palette.textSecondary,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = onPickVideo,
+                                                enabled = !state.isLocked,
+                                                modifier = Modifier.size(28.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Add,
+                                                    contentDescription = strings.replaceVideo,
+                                                    tint = palette.textSecondary,
+                                                    modifier = Modifier.size(17.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // Center Video Preview Stage (Clean, generous canvas)
