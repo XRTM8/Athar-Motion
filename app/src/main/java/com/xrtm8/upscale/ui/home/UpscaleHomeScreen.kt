@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -102,8 +103,7 @@ fun UpscaleHomeScreen(
     onOpenBatch: () -> Unit,
     onImportAthar: () -> Unit,
     onToggleTheme: () -> Unit,
-    onToggleLanguage: () -> Unit,
-    onCheckUpdate: () -> Unit,
+    onOpenSettings: () -> Unit,
     onStartUpdateDownload: () -> Unit,
     onInstallUpdate: () -> Unit,
     onDismissUpdateBanner: () -> Unit,
@@ -160,32 +160,13 @@ fun UpscaleHomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "UPSCALE",
-                                color = palette.textPrimary,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.4.sp,
-                            )
-                            Text(
-                                text = "\u2066v${BuildConfig.VERSION_NAME}\u2069",
-                                color = palette.accentInk,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(palette.accentSoft)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onCheckUpdate()
-                                    }
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                            )
-                        }
+                        Text(
+                            text = "UPSCALE",
+                            color = palette.textPrimary,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.4.sp,
+                        )
                         Text(
                             text = strings.studioTitle,
                             color = palette.textSecondary,
@@ -197,27 +178,6 @@ fun UpscaleHomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .height(42.dp)
-                                .clip(CircleShape)
-                                .background(if (palette.isLight) StudioColors.WhiteSurfaceElevated else palette.surface)
-                                .border(0.75.dp, palette.border, CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onToggleLanguage()
-                                }
-                                .padding(horizontal = 13.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (state.language == AppLanguage.AR) "EN" else "عربي",
-                                color = palette.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
@@ -234,6 +194,26 @@ fun UpscaleHomeScreen(
                                 imageVector = if (palette.isLight) Icons.Default.DarkMode else Icons.Default.LightMode,
                                 contentDescription = strings.toggleTheme,
                                 tint = if (palette.isLight) palette.textPrimary else palette.accentFill,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(if (palette.isLight) StudioColors.WhiteSurfaceElevated else palette.surface)
+                                .border(0.75.dp, palette.border, CircleShape)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onOpenSettings()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = strings.settingsTitle,
+                                tint = palette.textPrimary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -408,22 +388,21 @@ fun UpscaleHomeScreen(
                         val quickFormats = ExportOptions.allowedFormats(state.options.platform)
                             .filter { it != PostFormat.STORY }
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             quickFormats.forEach { fmt ->
                                 val selected = state.options.postFormat == fmt
                                 val label = when (fmt) {
                                     PostFormat.ORIGINAL -> strings.originalFormat
-                                    PostFormat.REEL -> "${strings.reel} · \u20669:16\u2069"
-                                    PostFormat.FEED -> "${strings.feed} · \u20664:5\u2069"
-                                    PostFormat.LANDSCAPE -> strings.landscape
+                                    PostFormat.REEL -> "\u20669:16\u2069"
+                                    PostFormat.FEED -> "\u20664:5\u2069"
+                                    PostFormat.LANDSCAPE -> "\u206616:9\u2069"
                                     PostFormat.STORY -> strings.story
                                 }
                                 Box(
                                     modifier = Modifier
+                                        .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(if (selected) palette.accentFill else palette.recessed)
                                         .border(0.5.dp, if (selected) palette.accentFill else palette.border, RoundedCornerShape(10.dp))
@@ -431,13 +410,15 @@ fun UpscaleHomeScreen(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSelectFormat(fmt)
                                         }
-                                        .padding(horizontal = 11.dp, vertical = 7.dp),
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = label,
                                         color = if (selected) StudioColors.PureWhite else palette.textPrimary,
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
                                     )
                                 }
                             }
@@ -575,15 +556,27 @@ fun UpscaleHomeScreen(
                     )
                 }
             } else {
-                items(state.recentExports, key = { it.uriString }) { item ->
-                    RecentVideoCard(
-                        item = item,
-                        strings = strings,
-                        onOpen = { onOpenRecent(item) },
-                        onShare = { onShareRecent(item) },
-                        onEdit = { onImportRecent(item) },
-                        onDelete = { onDeleteRecent(item) },
-                    )
+                val rows = state.recentExports.chunked(2)
+                items(rows, key = { row -> row.joinToString("|") { it.uriString } }) { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowItems.forEach { item ->
+                            RecentVideoGridCard(
+                                item = item,
+                                strings = strings,
+                                onOpen = { onOpenRecent(item) },
+                                onShare = { onShareRecent(item) },
+                                onEdit = { onImportRecent(item) },
+                                onDelete = { onDeleteRecent(item) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -591,13 +584,14 @@ fun UpscaleHomeScreen(
 }
 
 @Composable
-private fun RecentVideoCard(
+private fun RecentVideoGridCard(
     item: RecentExportItem,
     strings: StudioStrings,
     onOpen: () -> Unit,
     onShare: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val palette = LocalStudioPalette.current
@@ -609,7 +603,7 @@ private fun RecentVideoCard(
                 val retriever = MediaMetadataRetriever()
                 try {
                     retriever.setDataSource(context, item.uriString.toUri())
-                    retriever.getScaledFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 140, 140)
+                    retriever.getScaledFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 260, 260)
                 } finally {
                     runCatching { retriever.release() }
                 }
@@ -617,23 +611,21 @@ private fun RecentVideoCard(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(palette.surface)
             .border(0.5.dp, palette.border, RoundedCornerShape(16.dp))
             .clickable(onClick = onEdit)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(54.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(palette.canvas)
-                .border(0.5.dp, palette.border, RoundedCornerShape(10.dp)),
+                .fillMaxWidth()
+                .height(110.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.canvas),
             contentAlignment = Alignment.Center,
         ) {
             val bmp = thumb
@@ -649,41 +641,40 @@ private fun RecentVideoCard(
                     imageVector = Icons.Rounded.PlayCircleOutline,
                     contentDescription = null,
                     tint = palette.textMuted,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = "\u2066${item.name}\u2069",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.textPrimary,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "\u2066${item.width}×${item.height} · ${formatMs(item.durationMs)} · ${formatSizeMb(item.sizeBytes)}\u2069",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = "\u2066${item.name}\u2069",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textPrimary,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = "\u2066${item.width}×${item.height} · ${formatMs(item.durationMs)}\u2069",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textSecondary,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Rounded.Edit, contentDescription = strings.useAsInput, tint = palette.textSecondary, modifier = Modifier.size(17.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(onClick = onOpen, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = strings.openInGallery, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
             }
-            IconButton(onClick = onOpen, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = strings.openInGallery, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+            IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Rounded.Share, contentDescription = strings.shareVideo, tint = palette.accentInk, modifier = Modifier.size(16.dp))
             }
-            IconButton(onClick = onShare, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Rounded.Share, contentDescription = strings.shareVideo, tint = palette.accentInk, modifier = Modifier.size(17.dp))
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = strings.deleteExport, tint = palette.danger, modifier = Modifier.size(17.dp))
+            IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = strings.deleteExport, tint = palette.danger, modifier = Modifier.size(16.dp))
             }
         }
     }

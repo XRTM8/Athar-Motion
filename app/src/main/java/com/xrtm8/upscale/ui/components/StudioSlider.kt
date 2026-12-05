@@ -207,11 +207,18 @@ fun StudioSlider(
                             },
                         )
                     }
-                    .pointerInput(valueRange) {
+                    .pointerInput(valueRange, resolvedDefault) {
+                        var wasAtAnchor = abs(value - resolvedDefault) <= 0.015f * span
                         detectHorizontalDragGestures { change, _ ->
                             change.consume()
                             val f = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                            currentOnChange(valueRange.start + f * span)
+                            val raw = valueRange.start + f * span
+                            val nearAnchor = abs(raw - resolvedDefault) <= 0.015f * span
+                            if (nearAnchor && !wasAtAnchor) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            wasAtAnchor = nearAnchor
+                            currentOnChange(if (nearAnchor) resolvedDefault else raw)
                         }
                     },
                 contentAlignment = Alignment.Center,

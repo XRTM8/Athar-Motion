@@ -189,6 +189,9 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onDismissUpdateBanner = viewModel::dismissUpdateBanner,
+                    onCalculateTempCacheBytes = viewModel::calculateTempCacheBytes,
+                    onClearTempCache = viewModel::clearTempCache,
+                    onShareApp = viewModel::shareAppWithFriends,
                 )
             }
         }

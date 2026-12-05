@@ -5,10 +5,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -73,6 +76,7 @@ import com.xrtm8.upscale.model.PostFormat
 import com.xrtm8.upscale.ui.components.BatchQueueBottomSheet
 import com.xrtm8.upscale.ui.components.ExportStatusStrip
 import com.xrtm8.upscale.ui.components.RecentExportsBottomSheet
+import com.xrtm8.upscale.ui.components.SettingsInfoSheet
 import com.xrtm8.upscale.ui.components.StudioConsoleDrawer
 import com.xrtm8.upscale.ui.components.StudioDock
 import com.xrtm8.upscale.ui.components.TopStudioBar
@@ -139,6 +143,9 @@ fun StudioScreen(
     onStartUpdateDownload: () -> Unit,
     onInstallUpdate: () -> Unit,
     onDismissUpdateBanner: () -> Unit,
+    onCalculateTempCacheBytes: () -> Long,
+    onClearTempCache: () -> Long,
+    onShareApp: () -> Unit,
 ) {
     val strings = stringsFor(state.language)
     val layoutDirection = if (state.language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -179,8 +186,7 @@ fun StudioScreen(
                 onOpenBatch = { onOpenSheet(StudioSheet.BATCH) },
                 onImportAthar = onImportAthar,
                 onToggleTheme = onToggleTheme,
-                onToggleLanguage = onToggleLanguage,
-                onCheckUpdate = onCheckUpdate,
+                onOpenSettings = { onOpenSheet(StudioSheet.SETTINGS) },
                 onStartUpdateDownload = onStartUpdateDownload,
                 onInstallUpdate = onInstallUpdate,
                 onDismissUpdateBanner = onDismissUpdateBanner,
@@ -308,66 +314,68 @@ fun StudioScreen(
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .horizontalScroll(rememberScrollState()),
-                                    ) {
-                                        if (!state.showResultPreview) {
-                                            MiniChipButton(
-                                                icon = Icons.Rounded.Compare,
-                                                label = strings.compare,
-                                                active = state.splitCompareEnabled,
-                                                onClick = onToggleSplitCompare,
-                                            )
-                                            MiniChipButton(
-                                                icon = Icons.Rounded.Grain,
-                                                label = strings.simulateCompression,
-                                                active = state.simulateCompression,
-                                                onClick = onToggleSimulateCompression,
-                                            )
-                                            MiniChipButton(
-                                                icon = Icons.Rounded.CropFree,
-                                                label = strings.safeZones,
-                                                active = state.showSafeZones,
-                                                onClick = onToggleSafeZones,
-                                            )
-                                        }
-                                        MiniChipButton(
-                                            icon = Icons.Rounded.ZoomIn,
-                                            label = if (state.previewZoom > 1.05f) "\u2066%.1fx\u2069".format(state.previewZoom) else strings.zoom,
-                                            active = state.previewZoom > 1.05f,
-                                            onClick = onToggleZoom,
+                                    if (!state.showResultPreview) {
+                                        CompactQuickToolButton(
+                                            icon = Icons.Rounded.Compare,
+                                            label = strings.compare,
+                                            active = state.splitCompareEnabled,
+                                            onClick = onToggleSplitCompare,
+                                            modifier = Modifier.weight(1f),
                                         )
-                                        if (captureFrameAction != null) {
-                                            MiniChipButton(
-                                                icon = Icons.Rounded.PhotoCamera,
-                                                label = strings.saveFrame,
-                                                active = false,
-                                                onClick = { captureFrameAction?.invoke() },
-                                            )
-                                        }
+                                        CompactQuickToolButton(
+                                            icon = Icons.Rounded.Grain,
+                                            label = if (strings.isArabic) "ضغط" else "Codec",
+                                            active = state.simulateCompression,
+                                            onClick = onToggleSimulateCompression,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        CompactQuickToolButton(
+                                            icon = Icons.Rounded.CropFree,
+                                            label = if (strings.isArabic) "أمان" else "Safe",
+                                            active = state.showSafeZones,
+                                            onClick = onToggleSafeZones,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    } else if (state.completedOutput != null) {
+                                        MiniChipButton(
+                                            icon = null,
+                                            label = strings.original,
+                                            active = false,
+                                            onClick = { onSetShowResult(false) },
+                                        )
+                                        MiniChipButton(
+                                            icon = null,
+                                            label = strings.result,
+                                            active = true,
+                                            onClick = { onSetShowResult(true) },
+                                        )
                                     }
-
-                                    if (state.completedOutput != null) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            MiniChipButton(
-                                                icon = null,
-                                                label = strings.original,
-                                                active = !state.showResultPreview,
-                                                onClick = { onSetShowResult(false) },
-                                            )
-                                            MiniChipButton(
-                                                icon = null,
-                                                label = strings.result,
-                                                active = state.showResultPreview,
-                                                onClick = { onSetShowResult(true) },
-                                            )
-                                        }
+                                    CompactQuickToolButton(
+                                        icon = Icons.Rounded.ZoomIn,
+                                        label = if (state.previewZoom > 1.05f) "\u2066%.1fx\u2069".format(state.previewZoom) else strings.zoom,
+                                        active = state.previewZoom > 1.05f,
+                                        onClick = onToggleZoom,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (captureFrameAction != null) {
+                                        CompactQuickToolButton(
+                                            icon = Icons.Rounded.PhotoCamera,
+                                            label = if (strings.isArabic) "لقطة" else "Frame",
+                                            active = false,
+                                            onClick = { captureFrameAction?.invoke() },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (!state.showResultPreview && state.completedOutput != null) {
+                                        CompactQuickToolButton(
+                                            icon = Icons.Default.VisibilityOff,
+                                            label = strings.result,
+                                            active = false,
+                                            onClick = { onSetShowResult(true) },
+                                            modifier = Modifier.weight(1f),
+                                        )
                                     }
                                 }
 
@@ -480,49 +488,49 @@ fun StudioScreen(
                                 }
                             }
 
-                            // Athar-matched Console Drawer (swaps cleanly with StudioDock)
-                            AnimatedVisibility(
-                                visible = state.isDrawerOpen,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically(),
-                            ) {
-                                StudioConsoleDrawer(
-                                    selectedTab = state.activeDockTab,
-                                    options = state.options,
-                                    source = state.source,
-                                    capabilities = state.capabilities,
-                                    plan = state.currentPlan(),
-                                    customPresets = state.customPresets,
-                                    strings = strings,
-                                    onUpdateOptions = onUpdateOptions,
-                                    onApplyPreset = onApplyPreset,
-                                    onApplyCustomPreset = onApplyCustomPreset,
-                                    onSaveCustomPreset = onSaveCustomPreset,
-                                    onDeleteCustomPreset = onDeleteCustomPreset,
-                                    onResetFilters = onResetFilters,
-                                    onPickAudioTrack = onPickAudioTrack,
-                                    onClearAudioTrack = onClearAudioTrack,
-                                    onRotateFrame = onRotateFrame,
-                                    onExportBundle = onExportBundle,
-                                    onSeekPreview = onSeekPreview,
-                                    onClosePanel = onCloseDrawer,
-                                )
-                            }
-
-                            AnimatedVisibility(
-                                visible = !state.isDrawerOpen,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically(),
-                            ) {
-                                StudioDock(
-                                    selectedTab = state.activeDockTab,
-                                    isPanelExpanded = state.isDrawerOpen,
-                                    enabled = !state.isLocked,
-                                    strings = strings,
-                                    onTabSelected = onSelectDockTab,
-                                )
-                            }
+                            StudioDock(
+                                selectedTab = state.activeDockTab,
+                                isPanelExpanded = state.isDrawerOpen,
+                                enabled = !state.isLocked,
+                                strings = strings,
+                                onTabSelected = onSelectDockTab,
+                            )
                         }
+                    }
+
+                    // Smooth Floating Console Drawer (never squishes or jumps VideoPreviewStage)
+                    AnimatedVisibility(
+                        visible = !isCleanPreviewMode && state.isDrawerOpen,
+                        enter = fadeIn() + slideInVertically(
+                            animationSpec = spring(
+                                dampingRatio = 0.86f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) { it / 2 },
+                        exit = fadeOut() + slideOutVertically { it / 2 },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        StudioConsoleDrawer(
+                            selectedTab = state.activeDockTab,
+                            options = state.options,
+                            source = state.source,
+                            capabilities = state.capabilities,
+                            plan = state.currentPlan(),
+                            customPresets = state.customPresets,
+                            strings = strings,
+                            onUpdateOptions = onUpdateOptions,
+                            onApplyPreset = onApplyPreset,
+                            onApplyCustomPreset = onApplyCustomPreset,
+                            onSaveCustomPreset = onSaveCustomPreset,
+                            onDeleteCustomPreset = onDeleteCustomPreset,
+                            onResetFilters = onResetFilters,
+                            onPickAudioTrack = onPickAudioTrack,
+                            onClearAudioTrack = onClearAudioTrack,
+                            onRotateFrame = onRotateFrame,
+                            onExportBundle = onExportBundle,
+                            onSeekPreview = onSeekPreview,
+                            onClosePanel = onCloseDrawer,
+                        )
                     }
 
                     // Athar-matched PreviewReturnButton in Clean Preview Mode
@@ -570,8 +578,62 @@ fun StudioScreen(
                 onStartBatch = onStartBatchExport,
                 onDismiss = onCloseSheet,
             )
+            StudioSheet.SETTINGS -> SettingsInfoSheet(
+                language = state.language,
+                options = state.options,
+                initialCacheBytes = onCalculateTempCacheBytes(),
+                strings = strings,
+                onToggleLanguage = onToggleLanguage,
+                onUpdateOptions = onUpdateOptions,
+                onClearCache = onClearTempCache,
+                onCheckUpdate = onCheckUpdate,
+                onShareApp = onShareApp,
+                onDismiss = onCloseSheet,
+            )
             StudioSheet.NONE -> {}
         }
+    }
+}
+
+@Composable
+private fun CompactQuickToolButton(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val palette = LocalStudioPalette.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) palette.accentSoft else palette.surface)
+            .border(0.5.dp, if (active) palette.borderActive else palette.border, RoundedCornerShape(10.dp))
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+            .padding(horizontal = 4.dp, vertical = 7.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) palette.accentInk else palette.textSecondary,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color = if (active) palette.accentInk else palette.textPrimary,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

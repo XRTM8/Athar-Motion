@@ -56,6 +56,7 @@ enum class StudioSheet {
     NONE,
     EXPORTS,
     BATCH,
+    SETTINGS,
 }
 
 enum class SnapshotStatus {
@@ -933,6 +934,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             .onFailure {
                 _uiState.update { it.copy(error = AppError.NoVideoPlayerFound) }
             }
+    }
+
+    fun calculateTempCacheBytes(): Long {
+        val app = getApplication<Application>()
+        fun dirSize(dir: java.io.File): Long {
+            if (!dir.exists()) return 0L
+            return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }
+        return dirSize(app.cacheDir)
+    }
+
+    fun clearTempCache(): Long {
+        val app = getApplication<Application>()
+        val activeOverlay = _uiState.value.options.atharOverlayPath
+        val keepPaths = setOfNotNull(activeOverlay)
+        AtharProjectBridge.cleanupStaleCache(app, keepPaths)
+        app.cacheDir.listFiles()?.forEach { child ->
+            if (child.name != "athar_bridge" && !_uiState.value.isLocked) {
+                child.deleteRecursively()
+            }
+        }
+        return calculateTempCacheBytes()
+    }
+
+    fun shareAppWithFriends() {
+        val app = getApplication<Application>()
+        val shareText = "UPSCALE Studio — 100% Local Video Upscaler & Athar Companion\nhttps://github.com/XRTM8/UPSCALE/releases/latest"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val chooser = Intent.createChooser(intent, null).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { app.startActivity(chooser) }
     }
 
     private fun syncShaderParams(

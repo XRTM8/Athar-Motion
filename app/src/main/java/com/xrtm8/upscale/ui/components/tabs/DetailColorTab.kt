@@ -1,6 +1,12 @@
 package com.xrtm8.upscale.ui.components.tabs
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -37,30 +43,38 @@ internal fun DetailAndColorDrawerContent(
         ChoiceChip(strings.tabColor, subTab == 1, { subTab = 1 }, Modifier.weight(1f))
     }
 
-    if (subTab == 0) {
-        StudioSlider(strings.deblock, options.deblockStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, deblockStrength = v) } }, defaultValue = 0.12f)
-        StudioSlider(strings.denoise, options.denoiseStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, denoiseStrength = v) } }, defaultValue = 0.18f)
-        StudioSlider(strings.detailCas, options.detailStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, detailStrength = v) } }, defaultValue = 0.68f)
-        StudioSlider(strings.clarity, options.clarityStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, clarityStrength = v) } }, defaultValue = 0.34f)
-        StudioSlider(strings.vibrance, options.vibranceStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, vibranceStrength = v) } }, defaultValue = 0.16f)
-        StudioSlider(strings.filmGrain, options.filmGrainStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, filmGrainStrength = v) } }, defaultValue = 0f)
-        StudioSlider(strings.opticalGlow, options.opticalGlowStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, opticalGlowStrength = v) } }, defaultValue = 0f)
-    } else {
-        StudioSlider(strings.exposure, options.exposureStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, exposureStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-        StudioSlider(strings.warmth, options.warmthStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, warmthStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-        StudioSlider(strings.contrast, options.contrastStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, contrastStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0.10f)
-        StudioSlider(strings.shadows, options.shadowsStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, shadowsStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(strings.antiBandingLabel, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
-            Switch(
-                checked = options.antiBanding,
-                onCheckedChange = { checked -> onUpdateOptions { it.copy(antiBanding = checked) } },
-                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
-            )
+    AnimatedContent(
+        targetState = subTab,
+        transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
+        label = "detail_color_subtab",
+    ) { activeSub ->
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (activeSub == 0) {
+                StudioSlider(strings.deblock, options.deblockStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, deblockStrength = v) } }, defaultValue = 0.12f)
+                StudioSlider(strings.denoise, options.denoiseStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, denoiseStrength = v) } }, defaultValue = 0.18f)
+                StudioSlider(strings.detailCas, options.detailStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, detailStrength = v) } }, defaultValue = 0.68f)
+                StudioSlider(strings.clarity, options.clarityStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, clarityStrength = v) } }, defaultValue = 0.34f)
+                StudioSlider(strings.vibrance, options.vibranceStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, vibranceStrength = v) } }, defaultValue = 0.16f)
+                StudioSlider(strings.filmGrain, options.filmGrainStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, filmGrainStrength = v) } }, defaultValue = 0f)
+                StudioSlider(strings.opticalGlow, options.opticalGlowStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, opticalGlowStrength = v) } }, defaultValue = 0f)
+            } else {
+                StudioSlider(strings.exposure, options.exposureStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, exposureStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
+                StudioSlider(strings.warmth, options.warmthStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, warmthStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
+                StudioSlider(strings.contrast, options.contrastStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, contrastStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0.10f)
+                StudioSlider(strings.shadows, options.shadowsStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, shadowsStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(strings.antiBandingLabel, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                    Switch(
+                        checked = options.antiBanding,
+                        onCheckedChange = { checked -> onUpdateOptions { it.copy(antiBanding = checked) } },
+                        colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+                    )
+                }
+            }
         }
     }
 }

@@ -1,5 +1,10 @@
 package com.xrtm8.upscale.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -134,41 +139,49 @@ fun StudioConsoleDrawer(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            when (selectedTab) {
-                0 -> PresetsDrawerContent(
-                    options = options,
-                    customPresets = customPresets,
-                    strings = strings,
-                    onUpdateOptions = onUpdateOptions,
-                    onApplyPreset = onApplyPreset,
-                    onApplyCustomPreset = onApplyCustomPreset,
-                    onSaveCustomPreset = onSaveCustomPreset,
-                    onDeleteCustomPreset = onDeleteCustomPreset,
-                )
-                1 -> DetailAndColorDrawerContent(
-                    options = options,
-                    strings = strings,
-                    onUpdateOptions = onUpdateOptions,
-                )
-                2 -> AudioAndTrimDrawerContent(
-                    options = options,
-                    source = source,
-                    strings = strings,
-                    onUpdateOptions = onUpdateOptions,
-                    onPickAudioTrack = onPickAudioTrack,
-                    onClearAudioTrack = onClearAudioTrack,
-                    onSeekPreview = onSeekPreview,
-                )
-                else -> OutputDrawerContent(
-                    options = options,
-                    source = source,
-                    capabilities = capabilities,
-                    plan = plan,
-                    strings = strings,
-                    onUpdateOptions = onUpdateOptions,
-                    onRotateFrame = onRotateFrame,
-                    onExportBundle = onExportBundle,
-                )
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+                label = "drawer_tab_switch",
+            ) { tab ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (tab) {
+                        0 -> PresetsDrawerContent(
+                            options = options,
+                            customPresets = customPresets,
+                            strings = strings,
+                            onUpdateOptions = onUpdateOptions,
+                            onApplyPreset = onApplyPreset,
+                            onApplyCustomPreset = onApplyCustomPreset,
+                            onSaveCustomPreset = onSaveCustomPreset,
+                            onDeleteCustomPreset = onDeleteCustomPreset,
+                        )
+                        1 -> DetailAndColorDrawerContent(
+                            options = options,
+                            strings = strings,
+                            onUpdateOptions = onUpdateOptions,
+                        )
+                        2 -> AudioAndTrimDrawerContent(
+                            options = options,
+                            source = source,
+                            strings = strings,
+                            onUpdateOptions = onUpdateOptions,
+                            onPickAudioTrack = onPickAudioTrack,
+                            onClearAudioTrack = onClearAudioTrack,
+                            onSeekPreview = onSeekPreview,
+                        )
+                        else -> OutputDrawerContent(
+                            options = options,
+                            source = source,
+                            capabilities = capabilities,
+                            plan = plan,
+                            strings = strings,
+                            onUpdateOptions = onUpdateOptions,
+                            onRotateFrame = onRotateFrame,
+                            onExportBundle = onExportBundle,
+                        )
+                    }
+                }
             }
         }
     }
