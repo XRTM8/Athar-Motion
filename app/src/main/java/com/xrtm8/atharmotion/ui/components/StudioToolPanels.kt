@@ -86,10 +86,9 @@ fun StudioConsoleDrawer(
 ) {
     val palette = LocalStudioPalette.current
     val tabTitle = when (selectedTab) {
-        0 -> strings.tabPresetsShort
+        0 -> if (strings.isArabic) "المظهر والألوان" else "Look & Color"
         1 -> strings.tabTextShort
-        2 -> strings.tabDetailShort
-        3 -> strings.tabAudioShort
+        2 -> strings.tabAudioShort
         else -> strings.tabOutputShort
     }
 
@@ -167,7 +166,7 @@ fun StudioConsoleDrawer(
                             modifier = Modifier.size(16.dp),
                         )
                     }
-                    if (selectedTab == 0 || selectedTab == 2) {
+                    if (selectedTab == 0) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
@@ -210,17 +209,24 @@ fun StudioConsoleDrawer(
             ) { tab ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
-                        0 -> PresetsDrawerContent(
-                            options = options,
-                            customPresets = customPresets,
-                            strings = strings,
-                            onUpdateOptions = onUpdateOptions,
-                            onApplyPreset = onApplyPreset,
-                            onApplyCustomPreset = onApplyCustomPreset,
-                            onSaveCustomPreset = onSaveCustomPreset,
-                            onDeleteCustomPreset = onDeleteCustomPreset,
-                            onExportAthar = onExportAthar,
-                        )
+                        0 -> {
+                            PresetsDrawerContent(
+                                options = options,
+                                customPresets = customPresets,
+                                strings = strings,
+                                onUpdateOptions = onUpdateOptions,
+                                onApplyPreset = onApplyPreset,
+                                onApplyCustomPreset = onApplyCustomPreset,
+                                onSaveCustomPreset = onSaveCustomPreset,
+                                onDeleteCustomPreset = onDeleteCustomPreset,
+                                onExportAthar = onExportAthar,
+                            )
+                            DetailAndColorDrawerContent(
+                                options = options,
+                                strings = strings,
+                                onUpdateOptions = onUpdateOptions,
+                            )
+                        }
                         1 -> TextLayersDrawerContent(
                             options = options,
                             source = source,
@@ -230,12 +236,7 @@ fun StudioConsoleDrawer(
                             onImportFont = onImportFont,
                             onUpdateOptions = onUpdateOptions,
                         )
-                        2 -> DetailAndColorDrawerContent(
-                            options = options,
-                            strings = strings,
-                            onUpdateOptions = onUpdateOptions,
-                        )
-                        3 -> AudioAndTrimDrawerContent(
+                        2 -> AudioAndTrimDrawerContent(
                             options = options,
                             source = source,
                             strings = strings,

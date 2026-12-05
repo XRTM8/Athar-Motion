@@ -243,6 +243,12 @@ fun StudioScreen(
                                 onToggleTheme = onToggleTheme,
                                 onToggleCleanPreview = { isCleanPreviewMode = true },
                                 onExportClick = onStartExport,
+                                canUndo = state.canUndo,
+                                canRedo = state.canRedo,
+                                showSafeZones = state.showSafeZones,
+                                onUndo = onUndo,
+                                onRedo = onRedo,
+                                onToggleSafeZones = onToggleSafeZones,
                             )
                         }
 
@@ -259,26 +265,17 @@ fun StudioScreen(
                         ) {
                             if (state.source != null && !isCleanPreviewMode) {
                                 val meta = state.activePreviewMetadata
+                                val (outW, outH) = state.targetDimensions()
+                                val fmtTxt = if (state.options.postFormat == PostFormat.ORIGINAL && meta != null) {
+                                    "${meta.displayWidth}:${meta.displayHeight}"
+                                } else {
+                                    state.options.postFormat.aspectLabel
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text(
-                                        text = meta?.name?.let { "\u2066$it\u2069" } ?: strings.noVideoLoaded,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = palette.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    val (outW, outH) = state.targetDimensions()
-                                    val fmtTxt = if (state.options.postFormat == PostFormat.ORIGINAL && meta != null) {
-                                        "${meta.displayWidth}:${meta.displayHeight}"
-                                    } else {
-                                        state.options.postFormat.aspectLabel
-                                    }
                                     Text(
                                         text = "\u2066$fmtTxt · $outW×$outH\u2069",
                                         style = MaterialTheme.typography.labelSmall,
@@ -289,6 +286,12 @@ fun StudioScreen(
                                             .background(palette.surface)
                                             .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
                                             .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                    val fpsVal = state.options.targetFps.fps ?: meta?.frameRate?.toInt() ?: 30
+                                    Text(
+                                        text = "\u2066${fpsVal}fps\u2069",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary,
                                     )
                                 }
                             }
@@ -356,13 +359,6 @@ fun StudioScreen(
                                             label = if (strings.isArabic) "ضغط" else "Codec",
                                             active = state.simulateCompression,
                                             onClick = onToggleSimulateCompression,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        CompactQuickToolButton(
-                                            icon = Icons.Rounded.CropFree,
-                                            label = if (strings.isArabic) "أمان" else "Safe",
-                                            active = state.showSafeZones,
-                                            onClick = onToggleSafeZones,
                                             modifier = Modifier.weight(1f),
                                         )
                                     } else if (state.completedOutput != null) {
@@ -563,10 +559,9 @@ fun StudioScreen(
                                 buildSet {
                                     if (state.options.preset != EnhancementPreset.NATURAL || state.options.atharOverlayPath != null) add(0)
                                     if (state.options.textLayers.isNotEmpty()) add(1)
-                                    if (state.options.preset == EnhancementPreset.CUSTOM && state.options.activeCustomPresetId == null) add(2)
                                     val isTrimmed = state.options.trimStartMs > 0L ||
                                         (state.source != null && state.options.trimEndMs != null && state.options.trimEndMs < state.source.durationMs)
-                                    if (state.options.addedAudioUriString != null || state.options.muteAudio || isTrimmed) add(3)
+                                    if (state.options.addedAudioUriString != null || state.options.muteAudio || isTrimmed) add(2)
                                     if (state.options.rotationDegrees != 0 ||
                                         state.options.flipHorizontal ||
                                         kotlin.math.abs(state.options.playbackSpeed - 1f) > 0.01f ||
@@ -576,7 +571,7 @@ fun StudioScreen(
                                         state.options.codec != com.xrtm8.atharmotion.model.VideoCodecChoice.H264 ||
                                         state.options.targetFps != com.xrtm8.atharmotion.model.TargetFps.SOURCE ||
                                         state.options.keepHdr
-                                    ) add(4)
+                                    ) add(3)
                                 }
                             }
                             StudioDock(

@@ -62,11 +62,10 @@ fun StudioDock(
     val palette = LocalStudioPalette.current
 
     val tabs = listOf(
-        StudioDockTab(0, strings.tabPresetsShort, Icons.Rounded.AutoAwesome),
+        StudioDockTab(0, if (strings.isArabic) "المظهر" else "Look", Icons.Rounded.AutoAwesome),
         StudioDockTab(1, strings.tabTextShort, Icons.Rounded.Title),
-        StudioDockTab(2, strings.tabDetailShort, Icons.Rounded.Tune),
-        StudioDockTab(3, strings.tabAudioShort, Icons.Rounded.MusicNote),
-        StudioDockTab(4, strings.tabOutputShort, Icons.Rounded.AspectRatio),
+        StudioDockTab(2, strings.tabAudioShort, Icons.Rounded.MusicNote),
+        StudioDockTab(3, strings.tabOutputShort, Icons.Rounded.AspectRatio),
     )
 
     Row(

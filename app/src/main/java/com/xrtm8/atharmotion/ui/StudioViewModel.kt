@@ -635,7 +635,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     muteAudio = false,
                 )
             }
-            _uiState.update { it.copy(activeDockTab = 3, isDrawerOpen = true) }
+            _uiState.update { it.copy(activeDockTab = 2, isDrawerOpen = true) }
         }
     }
 

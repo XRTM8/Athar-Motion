@@ -262,167 +262,7 @@ fun UpscaleHomeScreen(
                 }
             }
 
-            // 3. Recovery Draft / Active Session Banner
-            if (state.source != null) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(palette.accentSoft)
-                            .border(0.75.dp, palette.borderActive, RoundedCornerShape(16.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onResumeActive()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayCircleOutline,
-                                contentDescription = null,
-                                tint = palette.accentInk,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Column {
-                                Text(
-                                    text = strings.resumeSession,
-                                    color = palette.textPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = "\u2066${state.source.name}\u2069",
-                                    color = palette.textSecondary,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = palette.accentInk,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-
-            // 3b. Active .athar Template Ready Strip
-            if (state.options.atharProjectTitle != null) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.elevated)
-                            .border(0.75.dp, palette.borderActive, RoundedCornerShape(14.dp))
-                            .clickable {
-                                if (state.source != null) onResumeActive() else onPickVideo()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = palette.accentInk,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = "${strings.atharOverlayLabel}: \u2066${state.options.atharProjectTitle}\u2069",
-                                color = palette.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = palette.accentInk,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-            }
-
-            // 3c. Recent Saved Projects Strip
-            if (state.savedProjects.isNotEmpty()) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (strings.isArabic) "المشاريع الأخيرة" else "Recent Projects",
-                            color = palette.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            items(state.savedProjects, key = { it.id }) { project ->
-                                val fmtLabel = when (project.postFormat) {
-                                    PostFormat.ORIGINAL -> strings.originalFormat
-                                    PostFormat.REEL -> "9:16"
-                                    PostFormat.FEED -> "4:5"
-                                    PostFormat.LANDSCAPE -> "16:9"
-                                    PostFormat.STORY -> strings.story
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .width(164.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(palette.elevated)
-                                        .border(1.dp, palette.border, RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onOpenSavedProject(project)
-                                        }
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = project.title.ifBlank { "Athar Motion" },
-                                        color = palette.textPrimary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = if (project.textLayerCount > 0) {
-                                            "$fmtLabel • ${project.textLayerCount}T"
-                                        } else {
-                                            fmtLabel
-                                        },
-                                        color = palette.textSecondary,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 4. Athar-Matched HomeHeroCard
+            // 3. Athar-Matched HomeHeroCard (Primary CTA right under header)
             item {
                 val heroGrad = if (palette.isLight) {
                     Brush.verticalGradient(listOf(StudioColors.WhiteSurface, StudioColors.WhiteSurfaceElevated))
@@ -564,6 +404,165 @@ fun UpscaleHomeScreen(
                 }
             }
 
+            // 4. Compact Recovery Draft & Active .athar Strips (below Hero Card)
+            if (state.source != null) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.accentSoft)
+                            .border(0.75.dp, palette.borderActive, RoundedCornerShape(14.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onResumeActive()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayCircleOutline,
+                                contentDescription = null,
+                                tint = palette.accentInk,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = strings.resumeSession,
+                                    color = palette.textPrimary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "\u2066${state.source.name}\u2069",
+                                    color = palette.textSecondary,
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = palette.accentInk,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+
+            if (state.options.atharProjectTitle != null) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.elevated)
+                            .border(0.75.dp, palette.borderActive, RoundedCornerShape(14.dp))
+                            .clickable {
+                                if (state.source != null) onResumeActive() else onPickVideo()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = palette.accentInk,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "${strings.atharOverlayLabel}: \u2066${state.options.atharProjectTitle}\u2069",
+                                color = palette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = palette.accentInk,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+
+            // 4c. Recent Saved Projects Strip
+            if (state.savedProjects.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (strings.isArabic) "المشاريع الأخيرة" else "Recent Projects",
+                            color = palette.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(state.savedProjects, key = { it.id }) { project ->
+                                val fmtLabel = when (project.postFormat) {
+                                    PostFormat.ORIGINAL -> strings.originalFormat
+                                    PostFormat.REEL -> "9:16"
+                                    PostFormat.FEED -> "4:5"
+                                    PostFormat.LANDSCAPE -> "16:9"
+                                    PostFormat.STORY -> strings.story
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .width(164.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(palette.elevated)
+                                        .border(1.dp, palette.border, RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onOpenSavedProject(project)
+                                        }
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = project.title.ifBlank { "Athar Motion" },
+                                        color = palette.textPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = if (project.textLayerCount > 0) {
+                                            "$fmtLabel • ${project.textLayerCount}T"
+                                        } else {
+                                            fmtLabel
+                                        },
+                                        color = palette.textSecondary,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 5. Athar-Matched HomeActionCards (Batch + .athar Import)
             item {
                 Row(
@@ -656,12 +655,21 @@ fun UpscaleHomeScreen(
 
             if (state.recentExports.isEmpty()) {
                 item {
-                    Text(
-                        text = strings.noRecentExports,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.surface)
+                            .border(0.75.dp, palette.border, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 16.dp, vertical = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = strings.noRecentExports,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textMuted,
+                        )
+                    }
                 }
             } else {
                 items(recentRows, key = { row -> row.joinToString("|") { it.uriString } }) { rowItems ->
