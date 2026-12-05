@@ -17,18 +17,18 @@ class AppUpdaterTest {
               "name": "UPSCALE-Studio-0.8.0-android-arm64-v8a.apk",
               "size": 4500000,
               "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "browser_download_url": "https://github.com/XRTM8/UPSCALE/releases/download/$tag/UPSCALE-Studio-0.8.0-android-arm64-v8a.apk"
+              "browser_download_url": "https://github.com/XRTM8/Athar-Motion/releases/download/$tag/UPSCALE-Studio-0.8.0-android-arm64-v8a.apk"
             },
             {
               "name": "UPSCALE-Studio-0.8.0-android-universal.apk",
               "size": 4900000,
               "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-              "browser_download_url": "https://github.com/XRTM8/UPSCALE/releases/download/$tag/UPSCALE-Studio-0.8.0-android-universal.apk"
+              "browser_download_url": "https://github.com/XRTM8/Athar-Motion/releases/download/$tag/UPSCALE-Studio-0.8.0-android-universal.apk"
             },
             {
               "name": "SHA256SUMS.txt",
               "size": 256,
-              "browser_download_url": "https://github.com/XRTM8/UPSCALE/releases/download/$tag/SHA256SUMS.txt"
+              "browser_download_url": "https://github.com/XRTM8/Athar-Motion/releases/download/$tag/SHA256SUMS.txt"
             }
           ]
         }
@@ -49,7 +49,7 @@ class AppUpdaterTest {
         assertEquals("UPSCALE-Studio-0.8.0-android-arm64-v8a.apk", arm64!!.assetName)
         assertEquals(8000L, arm64.versionCode)
         assertEquals(
-            "https://github.com/XRTM8/UPSCALE/releases/download/v0.8.0/SHA256SUMS.txt",
+            "https://github.com/XRTM8/Athar-Motion/releases/download/v0.8.0/SHA256SUMS.txt",
             arm64.checksumUrl,
         )
         assertEquals("### Release notes\n- Smoother preview\n- Deblock & vibrance", arm64.releaseNotes)

@@ -140,7 +140,7 @@ try {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     $sumLines = @()
     $assetEntries = @()
-    $downloadBase = "https://github.com/XRTM8/UPSCALE/releases/download/v$version"
+    $downloadBase = "https://github.com/XRTM8/Athar-Motion/releases/download/v$version"
     foreach ($f in ($signedFiles | Sort-Object)) {
         $fileObj = Get-Item -LiteralPath $f
         $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLowerInvariant()

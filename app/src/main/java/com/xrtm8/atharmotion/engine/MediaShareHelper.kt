@@ -51,7 +51,7 @@ object MediaShareHelper {
     }
 
     fun shareAppWithFriends(context: Context): Boolean {
-        val shareText = "Athar Motion — 100% Local Video & Arabic Design Studio\nhttps://github.com/XRTM8/UPSCALE/releases/latest"
+        val shareText = "Athar Motion — 100% Local Video & Arabic Design Studio\nhttps://github.com/XRTM8/Athar-Motion/releases/latest"
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, shareText)

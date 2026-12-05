@@ -40,9 +40,9 @@ sealed interface UpdateStatus {
 object AppUpdater {
     const val REPO_PACKAGE_ID = "com.xrtm8.upscale"
     const val PERMANENT_CERT_SHA256 = "39b2da1a2249a87b340b0c94b1d9098829f6f263bb9636f9743cb2c73aa56925"
-    private const val LATEST_RELEASE_API = "https://api.github.com/repos/XRTM8/UPSCALE/releases/latest"
-    private const val LATEST_MANIFEST_URL = "https://github.com/XRTM8/UPSCALE/releases/latest/download/latest.json"
-    private const val TRUSTED_DOWNLOAD_PREFIX = "https://github.com/XRTM8/UPSCALE/releases/download/"
+    private const val LATEST_RELEASE_API = "https://api.github.com/repos/XRTM8/Athar-Motion/releases/latest"
+    private const val LATEST_MANIFEST_URL = "https://github.com/XRTM8/Athar-Motion/releases/latest/download/latest.json"
+    private const val TRUSTED_DOWNLOAD_PREFIX = "https://github.com/XRTM8/Athar-Motion/releases/download/"
 
     fun parseVersionCode(versionName: String): Long? {
         val clean = versionName.trim().removePrefix("v").substringBefore('-')
