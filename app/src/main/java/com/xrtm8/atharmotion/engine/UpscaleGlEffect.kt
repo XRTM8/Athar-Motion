@@ -821,7 +821,40 @@ object VideoEffectsFactory {
         if (overlays.isNotEmpty()) {
             effects += OverlayEffect(overlays)
         }
+        if (plan.kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
+            effects += buildKenBurnsTransformation(plan.kenBurnsMode, plan.effectiveDurationMs)
+        }
         return effects
+    }
+
+    private fun buildKenBurnsTransformation(
+        mode: com.xrtm8.atharmotion.model.KenBurnsMode,
+        durationMs: Long,
+    ): androidx.media3.effect.MatrixTransformation {
+        val durUs = durationMs.coerceAtLeast(1_000L) * 1_000.0f
+        return object : androidx.media3.effect.MatrixTransformation {
+            private val matrix = android.graphics.Matrix()
+            override fun getMatrix(presentationTimeUs: Long): android.graphics.Matrix {
+                val t = (presentationTimeUs.toFloat() / durUs).coerceIn(0f, 1f)
+                matrix.reset()
+                when (mode) {
+                    com.xrtm8.atharmotion.model.KenBurnsMode.ZOOM_IN -> {
+                        val s = 1.0f + 0.14f * t
+                        matrix.setScale(s, s)
+                    }
+                    com.xrtm8.atharmotion.model.KenBurnsMode.ZOOM_OUT -> {
+                        val s = 1.14f - 0.14f * t
+                        matrix.setScale(s, s)
+                    }
+                    com.xrtm8.atharmotion.model.KenBurnsMode.PAN_LEFT -> {
+                        matrix.setScale(1.10f, 1.10f)
+                        matrix.postTranslate(0.045f - 0.09f * t, 0f)
+                    }
+                    com.xrtm8.atharmotion.model.KenBurnsMode.NONE -> Unit
+                }
+                return matrix
+            }
+        }
     }
 
     fun buildPreviewEffects(
@@ -833,6 +866,8 @@ object VideoEffectsFactory {
         targetHeight: Int,
         previewTargetFps: Int?,
         atharOverlayPath: String? = null,
+        kenBurnsMode: com.xrtm8.atharmotion.model.KenBurnsMode = com.xrtm8.atharmotion.model.KenBurnsMode.NONE,
+        durationMs: Long = 5_000L,
     ): List<Effect> {
         val effects = mutableListOf<Effect>()
         if (rotationDegrees != 0 || flipHorizontal) {
@@ -861,6 +896,9 @@ object VideoEffectsFactory {
         effects += UpscaleGlEffect(paramsProvider = { paramsRef.get() }, isLivePreview = true)
         AtharProjectBridge.loadOverlayBitmap(atharOverlayPath)?.let { overlayBmp ->
             effects += OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBmp)))
+        }
+        if (kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
+            effects += buildKenBurnsTransformation(kenBurnsMode, durationMs)
         }
         return effects
     }

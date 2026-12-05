@@ -712,10 +712,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun handleIncomingExternalUri(uri: Uri) {
         val app = getApplication<Application>()
         viewModelScope.launch {
+            val mime = withContext(Dispatchers.IO) {
+                runCatching { app.contentResolver.getType(uri).orEmpty() }.getOrDefault("")
+            }
+            val path = uri.path.orEmpty()
+            val isImage = mime.startsWith("image/", ignoreCase = true) ||
+                path.endsWith(".png", ignoreCase = true) ||
+                path.endsWith(".jpg", ignoreCase = true) ||
+                path.endsWith(".jpeg", ignoreCase = true) ||
+                path.endsWith(".webp", ignoreCase = true)
+            if (isImage) {
+                importImage(uri)
+                return@launch
+            }
             val isAthar = withContext(Dispatchers.IO) {
-                val path = uri.path.orEmpty()
                 if (path.endsWith(".athar", ignoreCase = true)) return@withContext true
-                val mime = runCatching { app.contentResolver.getType(uri).orEmpty() }.getOrDefault("")
                 if (mime.startsWith("video/", ignoreCase = true)) return@withContext false
                 runCatching {
                     app.contentResolver.openInputStream(uri)?.use { stream ->
@@ -788,14 +799,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         undoStack.clear()
                         redoStack.clear()
                     }
+                    val fallbackImagePath = project.thumbnailPngPath ?: project.overlayPngPath
+                    val imageSourceMeta = if (fallbackImagePath != null) {
+                        withContext(Dispatchers.IO) {
+                            MediaInspector.inspectImageUri(app, java.io.File(fallbackImagePath).toUri(), 5_000L).getOrNull()
+                        }
+                    } else {
+                        null
+                    }
                     val updated = AtharProjectBridge.applyToOptions(project, _uiState.value.options).copy(
                         atharProjectTitle = project.title,
-                        atharOverlayPath = project.overlayPngPath,
-                        atharOverlayEnabled = project.overlayPngPath != null,
+                        atharOverlayPath = if (imageSourceMeta != null) null else project.overlayPngPath,
+                        atharOverlayEnabled = imageSourceMeta == null && project.overlayPngPath != null,
+                        trimStartMs = 0L,
+                        trimEndMs = imageSourceMeta?.durationMs,
                     ).normalizedForPlatform(_uiState.value.capabilities)
                     applyOptionsState(_uiState.value, updated)
                     _uiState.update {
                         it.copy(
+                            source = imageSourceMeta ?: it.source,
+                            currentScreen = if (imageSourceMeta != null) AppScreen.STUDIO else it.currentScreen,
+                            isDrawerOpen = imageSourceMeta != null,
+                            activeDockTab = if (imageSourceMeta != null) 0 else it.activeDockTab,
                             selectedTextLayerId = updated.textLayers.firstOrNull()?.id,
                             canUndo = false,
                             canRedo = false,
@@ -820,6 +845,85 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val isAr = _uiState.value.language.isRtl
                 val fallback = if (isAr) "ملف .athar غير صالح." else "Invalid .athar file."
                 _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: fallback)) }
+            }
+        }
+    }
+
+    fun setImageDurationMs(durationMs: Long) {
+        val clamped = durationMs.coerceIn(1_000L, 60_000L)
+        _uiState.update { state ->
+            val src = state.source ?: return@update state
+            if (!src.isImageSource) return@update state
+            val updatedSrc = src.copy(durationMs = clamped)
+            val updatedOpts = state.options.copy(trimStartMs = 0L, trimEndMs = clamped)
+            prefs.saveOptions(updatedOpts)
+            state.copy(source = updatedSrc, options = updatedOpts)
+        }
+    }
+
+    fun importImage(uri: Uri, initialDurationMs: Long = 5_000L) {
+        if (_uiState.value.isLocked) return
+        pendingExternalAthar.set(false)
+        val app = getApplication<Application>()
+        _uiState.update { it.copy(isImporting = true, error = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val caps = MediaInspector.inspectDeviceCapabilities(app)
+                    val meta = MediaInspector.inspectImageUri(app, uri, initialDurationMs).getOrThrow()
+                    caps to meta
+                }
+            }
+            result.onSuccess { (caps, meta) ->
+                ExportRepository.resetIfTerminal()
+                synchronized(optionsLock) {
+                    undoStack.clear()
+                    redoStack.clear()
+                }
+                _uiState.update { state ->
+                    val nextOptions = state.options.copy(
+                        cropOffsetX = 0f,
+                        cropOffsetY = 0f,
+                        rotationDegrees = 0,
+                        flipHorizontal = false,
+                        trimStartMs = 0L,
+                        trimEndMs = meta.durationMs,
+                        playbackSpeed = 1.0f,
+                        kenBurnsMode = com.xrtm8.atharmotion.model.KenBurnsMode.NONE,
+                        cinemaMaskMode = com.xrtm8.atharmotion.model.CinemaMaskMode.NONE,
+                        gradientScrimStrength = 0f,
+                        textLayers = emptyList(),
+                        addedAudioUriString = null,
+                        addedAudioName = null,
+                        addedAudioStartMs = 0L,
+                        replaceOriginalAudio = false,
+                    ).normalizedForPlatform(caps)
+                    prefs.saveOptions(nextOptions)
+                    syncShaderParams(nextOptions, state.splitCompareEnabled, state.splitPosition, false, false, state.simulateCompression)
+                    state.copy(
+                        source = meta,
+                        capabilities = caps,
+                        options = nextOptions,
+                        selectedTextLayerId = null,
+                        suggestedPreset = null,
+                        currentScreen = AppScreen.STUDIO,
+                        activeDockTab = 0,
+                        isDrawerOpen = false,
+                        isImporting = false,
+                        showResultPreview = false,
+                        previewZoom = 1f,
+                        canUndo = false,
+                        canRedo = false,
+                        error = null,
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isImporting = false,
+                        error = AppError.UnableToReadVideo(error.message),
+                    )
+                }
             }
         }
     }
@@ -857,6 +961,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             result.onSuccess { (caps, meta, profile, persistable) ->
+                if (com.xrtm8.atharmotion.engine.ThumbnailCache.getTrimStrip(meta.uriString) == null) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        val frames = MediaInspector.extractTrimThumbnails(app, meta.uriString, meta.durationMs, count = 9)
+                        if (frames.isNotEmpty()) {
+                            com.xrtm8.atharmotion.engine.ThumbnailCache.putTrimStrip(meta.uriString, frames)
+                        }
+                    }
+                }
                 ExportRepository.resetIfTerminal()
                 synchronized(optionsLock) {
                     undoStack.clear()

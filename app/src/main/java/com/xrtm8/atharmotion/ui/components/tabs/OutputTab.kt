@@ -166,6 +166,17 @@ internal fun OutputDrawerContent(
         }
     }
 
+    Text(if (strings.isArabic) "حركة الكاميرا" else "Camera Motion", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.xrtm8.atharmotion.model.KenBurnsMode.entries.forEach { mode ->
+            ChoiceChip(
+                label = if (strings.isArabic) mode.labelAr else mode.labelEn,
+                selected = options.kenBurnsMode == mode,
+                onClick = { onUpdateOptions { it.copy(kenBurnsMode = mode) } },
+            )
+        }
+    }
+
     Text(if (strings.isArabic) "القناع السينمائي" else "Cinema Mask", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CinemaMaskMode.entries.forEach { mask ->

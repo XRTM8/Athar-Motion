@@ -66,6 +66,58 @@ object MediaInspector {
         return sqrt(sumSq / samples.toDouble()).toFloat().coerceIn(0f, 1f)
     }
 
+    fun inspectImageUri(context: Context, uri: Uri, defaultDurationMs: Long = 5_000L): Result<VideoMetadata> = runCatching {
+        val resolver = context.contentResolver
+        var displayName = "Image.png"
+        var sizeBytes = 0L
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val nIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sIdx = c.getColumnIndex(OpenableColumns.SIZE)
+                if (nIdx >= 0) displayName = c.getString(nIdx) ?: displayName
+                if (sIdx >= 0) sizeBytes = c.getLong(sIdx)
+            }
+        }
+        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        requireNotNull(resolver.openInputStream(uri)) { "Unable to open image URI." }.use { stream ->
+            android.graphics.BitmapFactory.decodeStream(stream, null, opts)
+        }
+        val rawW = opts.outWidth
+        val rawH = opts.outHeight
+        require(rawW > 0 && rawH > 0) { "Invalid image dimensions." }
+        val rotated = runCatching {
+            resolver.openInputStream(uri)?.use { exifStream ->
+                val exif = android.media.ExifInterface(exifStream)
+                val orient = exif.getAttributeInt(
+                    android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL,
+                )
+                orient == android.media.ExifInterface.ORIENTATION_ROTATE_90 ||
+                    orient == android.media.ExifInterface.ORIENTATION_ROTATE_270 ||
+                    orient == android.media.ExifInterface.ORIENTATION_TRANSPOSE ||
+                    orient == android.media.ExifInterface.ORIENTATION_TRANSVERSE
+            } ?: false
+        }.getOrDefault(false)
+        val dispW = if (rotated) rawH else rawW
+        val dispH = if (rotated) rawW else rawH
+        val mime = resolver.getType(uri) ?: "image/png"
+        VideoMetadata(
+            uriString = uri.toString(),
+            name = displayName,
+            width = rawW,
+            height = rawH,
+            displayWidth = dispW,
+            displayHeight = dispH,
+            durationMs = defaultDurationMs.coerceIn(1_000L, 60_000L),
+            frameRate = 30.0,
+            mimeType = mime,
+            hasAudio = false,
+            isHdr = false,
+            sizeBytes = sizeBytes,
+            isImageSource = true,
+        )
+    }
+
     fun inspectUri(context: Context, uri: Uri): Result<VideoMetadata> = runCatching {
         val resolver = context.contentResolver
         var displayName = "video.mp4"
@@ -277,6 +329,7 @@ object MediaInspector {
         uriString: String,
         durationMs: Long,
         count: Int = 9,
+        onProgress: ((List<Bitmap>) -> Unit)? = null,
     ): List<Bitmap> = runCatching {
         if (durationMs <= 0L || count <= 0) return emptyList()
         val retriever = MediaMetadataRetriever()
@@ -313,6 +366,7 @@ object MediaInspector {
                 }
                 if (frame != null) {
                     bitmaps += frame
+                    onProgress?.invoke(bitmaps.toList())
                 }
             }
         } catch (t: Throwable) {

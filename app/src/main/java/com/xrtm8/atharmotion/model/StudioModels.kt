@@ -123,6 +123,13 @@ sealed interface AppError {
 
 class LocalizedExportException(val appError: AppError, message: String) : IllegalStateException(message)
 
+enum class KenBurnsMode(val labelEn: String, val labelAr: String) {
+    NONE("Static", "ثابت"),
+    ZOOM_IN("Zoom In", "تقريب بطيء"),
+    ZOOM_OUT("Zoom Out", "تبعيد بطيء"),
+    PAN_LEFT("Pan", "تحريك أفقي"),
+}
+
 data class VideoMetadata(
     val uriString: String,
     val name: String,
@@ -136,6 +143,7 @@ data class VideoMetadata(
     val hasAudio: Boolean,
     val isHdr: Boolean,
     val sizeBytes: Long,
+    val isImageSource: Boolean = false,
 )
 
 data class DeviceCapabilities(
@@ -231,6 +239,7 @@ data class ExportOptions(
     val trimStartMs: Long = 0L,
     val trimEndMs: Long? = null,
     val playbackSpeed: Float = 1.0f,
+    val kenBurnsMode: KenBurnsMode = KenBurnsMode.NONE,
 ) {
     fun withCustomPreset(custom: CustomPreset): ExportOptions = copy(
         preset = EnhancementPreset.CUSTOM,
@@ -510,6 +519,7 @@ data class ExportPlan(
     val cropRect: NormalizedCropRect?,
     val playbackSpeed: Float = 1.0f,
     val textLayers: List<VideoTextLayer> = emptyList(),
+    val kenBurnsMode: KenBurnsMode = KenBurnsMode.NONE,
 ) {
     val estimatedBytes: Long
         get() = ((bitrateBps.toLong() + if (muteAudio) 0L else audioBitrateBps.toLong()) * effectiveDurationMs) / 8_000L
@@ -569,11 +579,19 @@ object ExportPlanCalculator {
             sourceHeight = effectiveSourceHeight,
         )
 
-        val trimStart = options.trimStartMs.coerceIn(0L, (source.durationMs - 500L).coerceAtLeast(0L))
+        val trimStart = if (source.isImageSource) 0L else options.trimStartMs.coerceIn(0L, (source.durationMs - 500L).coerceAtLeast(0L))
         val rawEnd = options.trimEndMs ?: source.durationMs
-        val trimEnd = rawEnd.coerceIn((trimStart + 500L).coerceAtMost(source.durationMs), source.durationMs)
-        val speed = options.playbackSpeed.coerceIn(0.5f, 2.0f)
-        val effectiveDuration = ((trimEnd - trimStart) / speed.toDouble()).roundToLong().coerceAtLeast(1L)
+        val trimEnd = if (source.isImageSource) {
+            rawEnd.coerceIn(1_000L, 60_000L)
+        } else {
+            rawEnd.coerceIn((trimStart + 500L).coerceAtMost(source.durationMs), source.durationMs)
+        }
+        val speed = if (source.isImageSource) 1.0f else options.playbackSpeed.coerceIn(0.5f, 2.0f)
+        val effectiveDuration = if (source.isImageSource) {
+            trimEnd.coerceAtLeast(1_000L)
+        } else {
+            ((trimEnd - trimStart) / speed.toDouble()).roundToLong().coerceAtLeast(1L)
+        }
 
         val requestedFps = options.targetFps.fps
         val effectiveTargetFps = if (requestedFps != null && source.frameRate > requestedFps + 1.0) {
@@ -635,6 +653,7 @@ object ExportPlanCalculator {
             cropRect = cropRect,
             playbackSpeed = speed,
             textLayers = options.textLayers,
+            kenBurnsMode = options.kenBurnsMode,
         )
 
         val requiredBytes = (plan.estimatedBytes * 1.6).toLong() + 32L * 1024L * 1024L

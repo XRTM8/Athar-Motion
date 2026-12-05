@@ -30,7 +30,9 @@ object ExportCompositionFactory {
         options: ExportOptions,
     ): Composition {
         val mediaItemBuilder = MediaItem.Builder().setUri(source.uriString.toUri())
-        if (plan.trimStartMs < plan.trimEndMs && (plan.trimStartMs > 0L || plan.trimEndMs < source.durationMs)) {
+        if (source.isImageSource) {
+            mediaItemBuilder.setImageDurationMs(plan.effectiveDurationMs)
+        } else if (plan.trimStartMs < plan.trimEndMs && (plan.trimStartMs > 0L || plan.trimEndMs < source.durationMs)) {
             mediaItemBuilder.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(plan.trimStartMs.coerceAtLeast(0L))
@@ -40,8 +42,8 @@ object ExportCompositionFactory {
         }
 
         val sourceAudioProcessors = mutableListOf<AudioProcessor>()
-        val removeVideoAudio = plan.muteAudio || plan.replaceOriginalAudio
-        val hasSpeedChange = abs(plan.playbackSpeed - 1.0f) > 0.01f
+        val removeVideoAudio = source.isImageSource || plan.muteAudio || plan.replaceOriginalAudio
+        val hasSpeedChange = !source.isImageSource && abs(plan.playbackSpeed - 1.0f) > 0.01f
         val speedPair = if (hasSpeedChange) {
             val speedProvider = object : SpeedProvider {
                 override fun getSpeed(presentationTimeUs: Long): Float = plan.playbackSpeed
@@ -71,6 +73,12 @@ object ExportCompositionFactory {
         }
         val editedItem = EditedMediaItem.Builder(mediaItemBuilder.build())
             .setRemoveAudio(removeVideoAudio)
+            .apply {
+                if (source.isImageSource) {
+                    setFrameRate(plan.targetFps ?: 30)
+                    setDurationUs(plan.effectiveDurationMs * 1_000L)
+                }
+            }
             .setEffects(Effects(sourceAudioProcessors, videoEffects))
             .build()
 

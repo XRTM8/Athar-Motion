@@ -97,6 +97,8 @@ fun StudioScreen(
     onNavigateHome: () -> Unit,
     onNavigateStudio: () -> Unit,
     onPickVideo: () -> Unit,
+    onPickImage: () -> Unit = {},
+    onSetImageDurationMs: (Long) -> Unit = {},
     onImportAthar: () -> Unit,
     onExportAthar: () -> Unit,
     onPickAudioTrack: () -> Unit,
@@ -196,6 +198,7 @@ fun StudioScreen(
                 state = state,
                 strings = strings,
                 onPickVideo = onPickVideo,
+                onPickImage = onPickImage,
                 onSelectFormat = { fmt -> onUpdateOptions { it.copy(postFormat = fmt) } },
                 onResumeActive = onNavigateStudio,
                 onOpenBatch = { onOpenSheet(StudioSheet.BATCH) },
@@ -644,6 +647,7 @@ fun StudioScreen(
                                     onRotateFrame = onRotateFrame,
                                     onExportBundle = onExportBundle,
                                     onSeekPreview = onSeekPreview,
+                                    onSetImageDurationMs = onSetImageDurationMs,
                                     onClosePanel = onCloseDrawer,
                                 )
                             }
@@ -663,6 +667,7 @@ fun StudioScreen(
                                         state.options.resolution != OutputResolution.FHD_1080P ||
                                         state.options.codec != com.xrtm8.atharmotion.model.VideoCodecChoice.H264 ||
                                         state.options.targetFps != com.xrtm8.atharmotion.model.TargetFps.SOURCE ||
+                                        state.options.kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE ||
                                         state.options.keepHdr
                                     ) add(3)
                                 }

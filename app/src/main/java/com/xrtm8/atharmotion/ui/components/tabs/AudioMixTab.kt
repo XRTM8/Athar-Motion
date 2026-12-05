@@ -43,10 +43,40 @@ internal fun AudioAndTrimDrawerContent(
     onPickAudioTrack: () -> Unit,
     onClearAudioTrack: () -> Unit,
     onSeekPreview: (Long) -> Unit,
+    onSetImageDurationMs: (Long) -> Unit = {},
 ) {
     val palette = LocalStudioPalette.current
 
-    if (source != null && source.durationMs > 1_000L) {
+    if (source != null && source.isImageSource) {
+        val currentSec = ((options.trimEndMs ?: source.durationMs).coerceIn(1_000L, 60_000L) / 1000f)
+        Text(
+            text = if (strings.isArabic) "مدة مقطع الصورة (${currentSec.toInt()} ث)" else "Image Clip Duration (${currentSec.toInt()}s)",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textPrimary,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(3_000L, 5_000L, 10_000L, 15_000L, 30_000L).forEach { durMs ->
+                val sec = (durMs / 1000L).toInt()
+                ChoiceChip(
+                    label = if (strings.isArabic) "${sec}ث" else "${sec}s",
+                    selected = kotlin.math.abs(currentSec - sec) < 0.5f,
+                    onClick = { onSetImageDurationMs(durMs) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        StudioSlider(
+            title = if (strings.isArabic) "المدة بالثواني (${currentSec.toInt()}ث)" else "Duration (${currentSec.toInt()}s)",
+            value = currentSec,
+            onValueChange = { s -> onSetImageDurationMs((s.toLong().coerceIn(1L, 60L)) * 1_000L) },
+            step = 1f,
+            valueRange = 1f..60f,
+            defaultValue = 5f,
+        )
+    } else if (source != null && source.durationMs > 1_000L) {
         TrimWaveformTimeline(
             source = source,
             trimStartMs = options.trimStartMs,

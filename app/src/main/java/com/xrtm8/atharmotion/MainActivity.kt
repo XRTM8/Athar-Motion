@@ -62,6 +62,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val pickImageLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.PickVisualMedia(),
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.importImage(uri)
+                }
+            }
+
             val pickBatchVideosLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.PickMultipleVisualMedia(50),
             ) { uris ->
@@ -131,6 +139,12 @@ class MainActivity : ComponentActivity() {
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
                         )
                     },
+                    onPickImage = {
+                        pickImageLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    onSetImageDurationMs = viewModel::setImageDurationMs,
                     onImportAthar = { importAtharLauncher.launch(arrayOf("*/*")) },
                     onExportAthar = {
                         val base = state.source?.name?.substringBeforeLast('.') ?: "AtharMotion"

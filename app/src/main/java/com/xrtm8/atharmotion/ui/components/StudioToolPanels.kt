@@ -83,6 +83,7 @@ fun StudioConsoleDrawer(
     onSeekPreview: (Long) -> Unit,
     onClosePanel: () -> Unit,
     modifier: Modifier = Modifier,
+    onSetImageDurationMs: (Long) -> Unit = {},
 ) {
     val palette = LocalStudioPalette.current
     val tabTitle = when (selectedTab) {
@@ -245,6 +246,7 @@ fun StudioConsoleDrawer(
                             onPickAudioTrack = onPickAudioTrack,
                             onClearAudioTrack = onClearAudioTrack,
                             onSeekPreview = onSeekPreview,
+                            onSetImageDurationMs = onSetImageDurationMs,
                         )
                         else -> OutputDrawerContent(
                             options = options,

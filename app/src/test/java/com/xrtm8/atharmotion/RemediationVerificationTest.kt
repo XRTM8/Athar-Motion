@@ -3,10 +3,15 @@ package com.xrtm8.atharmotion
 import com.xrtm8.atharmotion.engine.AppUpdater
 import com.xrtm8.atharmotion.engine.Biquad
 import com.xrtm8.atharmotion.engine.PureArabicKashida
+import com.xrtm8.atharmotion.model.DeviceCapabilities
+import com.xrtm8.atharmotion.model.ExportOptions
 import com.xrtm8.atharmotion.model.ExportPlanCalculator
+import com.xrtm8.atharmotion.model.KenBurnsMode
 import com.xrtm8.atharmotion.model.OutputResolution
 import com.xrtm8.atharmotion.model.PostFormat
+import com.xrtm8.atharmotion.model.TextAnimationMode
 import com.xrtm8.atharmotion.model.TextLayerJsonCodec
+import com.xrtm8.atharmotion.model.VideoMetadata
 import com.xrtm8.atharmotion.model.VideoTextLayer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,5 +88,44 @@ class RemediationVerificationTest {
         assertEquals(1, decoded.size)
         assertTrue(decoded.first().fontSizeSp.isFinite())
         assertTrue(decoded.first().scale.isFinite())
+    }
+
+    @Test
+    fun imageSourcePlanUsesCustomDurationAndKenBurns() {
+        val imageMeta = VideoMetadata(
+            uriString = "content://media/external/images/1",
+            name = "AtharExport.png",
+            width = 1080,
+            height = 1920,
+            displayWidth = 1080,
+            displayHeight = 1920,
+            durationMs = 8_000L,
+            frameRate = 30.0,
+            mimeType = "image/png",
+            hasAudio = false,
+            isHdr = false,
+            sizeBytes = 500_000L,
+            isImageSource = true,
+        )
+        val opts = ExportOptions(
+            trimEndMs = 12_000L,
+            kenBurnsMode = KenBurnsMode.ZOOM_IN,
+        )
+        val plan = ExportPlanCalculator.buildPlan(imageMeta, opts, DeviceCapabilities()).getOrThrow()
+        assertEquals(12_000L, plan.effectiveDurationMs)
+        assertEquals(KenBurnsMode.ZOOM_IN, plan.kenBurnsMode)
+        assertTrue(plan.muteAudio)
+    }
+
+    @Test
+    fun textAnimationModeRoundTripsThroughJsonCodec() {
+        val layer = VideoTextLayer(
+            id = "anim1",
+            text = "أثر موشن",
+            animationMode = TextAnimationMode.SLIDE_UP,
+        )
+        val decoded = TextLayerJsonCodec.decode(TextLayerJsonCodec.encode(listOf(layer)))
+        assertEquals(1, decoded.size)
+        assertEquals(TextAnimationMode.SLIDE_UP, decoded.first().animationMode)
     }
 }

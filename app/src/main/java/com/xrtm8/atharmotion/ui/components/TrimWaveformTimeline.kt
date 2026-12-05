@@ -55,6 +55,7 @@ import com.xrtm8.atharmotion.ui.StudioStrings
 import com.xrtm8.atharmotion.ui.theme.LocalAmoledWhite
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -97,32 +98,40 @@ fun TrimWaveformTimeline(
 
     LaunchedEffect(source.uriString, source.durationMs) {
         val cachedFrames = ThumbnailCache.getTrimStrip(source.uriString)
-        val cachedWave = ThumbnailCache.getWaveform(source.uriString)
-        val (frames, wave) = withContext(Dispatchers.IO) {
-            val f = cachedFrames ?: MediaInspector.extractTrimThumbnails(
-                context,
-                source.uriString,
-                source.durationMs,
-                count = 9,
-            ).also { extracted ->
-                if (extracted.isNotEmpty()) {
-                    ThumbnailCache.putTrimStrip(source.uriString, extracted)
+        if (cachedFrames != null) {
+            thumbnails = cachedFrames
+        } else {
+            launch(Dispatchers.IO) {
+                val frames = MediaInspector.extractTrimThumbnails(
+                    context = context,
+                    uriString = source.uriString,
+                    durationMs = source.durationMs,
+                    count = 9,
+                ) { partial ->
+                    thumbnails = partial
+                }
+                if (frames.isNotEmpty()) {
+                    ThumbnailCache.putTrimStrip(source.uriString, frames)
+                    thumbnails = frames
                 }
             }
-            val w = if (source.hasAudio) {
-                cachedWave ?: MediaInspector.extractAudioWaveform(context, source.uriString, source.durationMs, barCount = 42)
-                    .also { bars ->
-                        if (bars.isNotEmpty()) {
-                            ThumbnailCache.putWaveform(source.uriString, bars)
-                        }
-                    }
-            } else {
-                emptyList()
-            }
-            f to w
         }
-        thumbnails = frames
-        waveform = wave
+        if (source.hasAudio) {
+            val cachedWave = ThumbnailCache.getWaveform(source.uriString)
+            if (cachedWave != null) {
+                waveform = cachedWave
+            } else {
+                launch(Dispatchers.IO) {
+                    val wave = MediaInspector.extractAudioWaveform(context, source.uriString, source.durationMs, barCount = 42)
+                    if (wave.isNotEmpty()) {
+                        ThumbnailCache.putWaveform(source.uriString, wave)
+                        waveform = wave
+                    }
+                }
+            }
+        } else {
+            waveform = emptyList()
+        }
     }
 
     val isShortTest = draftStartMs == 0L && draftEndMs <= 5_200L && totalMs > 6_000L

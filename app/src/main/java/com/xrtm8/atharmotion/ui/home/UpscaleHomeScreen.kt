@@ -102,6 +102,7 @@ fun UpscaleHomeScreen(
     state: StudioUiState,
     strings: StudioStrings,
     onPickVideo: () -> Unit,
+    onPickImage: () -> Unit = {},
     onSelectFormat: (PostFormat) -> Unit,
     onResumeActive: () -> Unit,
     onOpenBatch: () -> Unit,
@@ -398,6 +399,29 @@ fun UpscaleHomeScreen(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.recessed)
+                                .border(0.75.dp, palette.border, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPickImage()
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (strings.isArabic) "أو تحويل صورة إلى فيديو" else "Or Convert Image to Video",
+                                color = palette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }

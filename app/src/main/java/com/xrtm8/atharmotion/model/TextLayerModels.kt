@@ -11,6 +11,13 @@ enum class CinemaMaskMode(val labelEn: String, val labelAr: String) {
     VIGNETTE_OVAL("Oval Mask", "قناع بيضاوي"),
 }
 
+enum class TextAnimationMode(val labelEn: String, val labelAr: String) {
+    NONE("Static", "ثابت"),
+    FADE("Fade", "تلاشي"),
+    SLIDE_UP("Slide Up", "انزلاق"),
+    POP("Scale Pop", "تكبير مرن"),
+}
+
 data class VideoTextLayer(
     val id: String = UUID.randomUUID().toString(),
     val text: String,
@@ -27,6 +34,7 @@ data class VideoTextLayer(
     val scale: Float = 1f,
     val startMs: Long = 0L,
     val endMs: Long? = null,
+    val animationMode: TextAnimationMode = TextAnimationMode.NONE,
 ) {
     fun isVisibleAt(positionMs: Long): Boolean {
         if (positionMs < startMs) return false
@@ -66,6 +74,7 @@ object TextLayerJsonCodec {
                     put("scale", layer.scale.takeIf { it.isFinite() }?.toDouble() ?: 1.0)
                     put("startMs", layer.startMs)
                     layer.endMs?.let { put("endMs", it) }
+                    put("animationMode", layer.animationMode.name)
                 },
             )
         }
@@ -100,6 +109,9 @@ object TextLayerJsonCodec {
                     scale = obj.optDouble("scale", 1.0).toFloat().coerceIn(0.4f, 3.5f),
                     startMs = safeStart,
                     endMs = safeEnd,
+                    animationMode = obj.optString("animationMode", "").let { rawAnim ->
+                        TextAnimationMode.entries.firstOrNull { it.name == rawAnim } ?: TextAnimationMode.NONE
+                    },
                 )
             }
         }.getOrDefault(emptyList())

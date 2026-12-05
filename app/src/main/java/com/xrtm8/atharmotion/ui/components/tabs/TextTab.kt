@@ -199,6 +199,21 @@ internal fun TextLayersDrawerContent(
     }
 
     Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        com.xrtm8.atharmotion.model.TextAnimationMode.entries.forEach { anim ->
+            ChoiceChip(
+                label = if (strings.isArabic) anim.labelAr else anim.labelEn,
+                selected = current.animationMode == anim,
+                onClick = { updateActive { it.copy(animationMode = anim) } },
+            )
+        }
+    }
+
+    Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,

@@ -12,6 +12,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
+import com.xrtm8.atharmotion.model.TextAnimationMode
 import com.xrtm8.atharmotion.model.VideoTextLayer
 
 /**
@@ -79,10 +80,36 @@ object TextOverlayRenderer {
 
             val cx = layer.normX.coerceIn(0.05f, 0.95f) * safeW
             val cy = layer.normY.coerceIn(0.05f, 0.95f) * safeH
+            val elapsedMs = (positionMs - layer.startMs).coerceAtLeast(0L)
+            val animProgress = if (layer.animationMode == TextAnimationMode.NONE) {
+                1f
+            } else {
+                val raw = (elapsedMs / 450f).coerceIn(0f, 1f)
+                val inv = 1f - raw
+                1f - inv * inv * inv
+            }
+            val animAlpha = if (layer.animationMode != TextAnimationMode.NONE) {
+                (animProgress * 255f).toInt().coerceIn(0, 255)
+            } else {
+                255
+            }
+            val animOffsetY = if (layer.animationMode == TextAnimationMode.SLIDE_UP) {
+                (1f - animProgress) * (safeH * 0.06f)
+            } else {
+                0f
+            }
+            val animScale = if (layer.animationMode == TextAnimationMode.POP) {
+                0.72f + 0.28f * animProgress
+            } else {
+                1f
+            }
+            fillPaint.alpha = animAlpha
+            strokePaint?.alpha = animAlpha
+
             canvas.withSave {
-                translate(cx, cy)
+                translate(cx, cy + animOffsetY)
                 rotate(layer.rotationDeg)
-                scale(layer.scale, layer.scale)
+                scale(layer.scale * animScale, layer.scale * animScale)
                 translate(-maxTextW * 0.5f, -fillLayout.height * 0.5f)
                 strokeLayout?.draw(this)
                 fillLayout.draw(this)
@@ -98,23 +125,34 @@ object TextOverlayRenderer {
         width: Int,
         height: Int,
     ): BitmapOverlay {
-        val hasTimedLayers = layers.any { it.startMs > 0L || it.endMs != null }
+        val hasTimedLayers = layers.any {
+            it.startMs > 0L || it.endMs != null || it.animationMode != TextAnimationMode.NONE
+        }
         if (!hasTimedLayers) {
             val staticBmp = renderFrameBitmap(context, layers, width, height, 0L)
             return BitmapOverlay.createStaticBitmapOverlay(staticBmp)
         }
         return object : BitmapOverlay() {
-            private var lastVisibleKey: List<Boolean>? = null
+            private var lastRenderKey: List<Long>? = null
             private var cachedBmp: Bitmap? = null
 
             override fun getBitmap(presentationTimeUs: Long): Bitmap {
                 val posMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
-                val visibleKey = layers.map { it.isVisibleAt(posMs) }
+                val renderKey = layers.map { layer ->
+                    if (!layer.isVisibleAt(posMs)) {
+                        -1L
+                    } else if (layer.animationMode != TextAnimationMode.NONE) {
+                        val elapsed = (posMs - layer.startMs).coerceAtLeast(0L)
+                        if (elapsed < 480L) elapsed / 40L else 100L
+                    } else {
+                        100L
+                    }
+                }
                 val existing = cachedBmp
-                if (existing != null && !existing.isRecycled && visibleKey == lastVisibleKey) {
+                if (existing != null && !existing.isRecycled && renderKey == lastRenderKey) {
                     return existing
                 }
-                lastVisibleKey = visibleKey
+                lastRenderKey = renderKey
                 val next = renderFrameBitmap(context, layers, width, height, posMs)
                 if (existing != null && existing !== next && !existing.isRecycled) {
                     existing.recycle()

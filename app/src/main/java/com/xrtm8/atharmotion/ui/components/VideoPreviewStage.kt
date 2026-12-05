@@ -399,7 +399,8 @@ fun VideoPreviewStage(
 
     LaunchedEffect(
         previewUri, cropRect, options.rotationDegrees, options.flipHorizontal, targetW, targetH,
-        previewTargetFps, options.atharOverlayPath, options.atharOverlayEnabled, showResultPreview,
+        previewTargetFps, options.atharOverlayPath, options.atharOverlayEnabled, options.kenBurnsMode,
+        metadata?.durationMs, showResultPreview,
     ) {
         if (previewUri == null) {
             lastEffectsKey = null
@@ -407,6 +408,8 @@ fun VideoPreviewStage(
         }
         val overlayPath = if (!showResultPreview && options.atharOverlayEnabled) options.atharOverlayPath else null
         val flipH = if (showResultPreview) false else options.flipHorizontal
+        val kbMode = if (showResultPreview) com.xrtm8.atharmotion.model.KenBurnsMode.NONE else options.kenBurnsMode
+        val effDur = (options.trimEndMs ?: metadata?.durationMs ?: 5_000L) - options.trimStartMs
         val effectsKey = listOf(
             cropRect,
             if (showResultPreview) 0 else options.rotationDegrees,
@@ -415,6 +418,8 @@ fun VideoPreviewStage(
             targetH,
             previewTargetFps,
             overlayPath,
+            kbMode,
+            effDur,
         )
         if (effectsKey != lastEffectsKey) {
             lastEffectsKey = effectsKey
@@ -428,6 +433,8 @@ fun VideoPreviewStage(
                     targetHeight = targetH,
                     previewTargetFps = previewTargetFps,
                     atharOverlayPath = overlayPath,
+                    kenBurnsMode = kbMode,
+                    durationMs = effDur.coerceAtLeast(1_000L),
                 )
             }
             exoPlayer.setVideoEffects(effects)
@@ -454,7 +461,10 @@ fun VideoPreviewStage(
         lastLoadedUri = previewUri
 
         val itemBuilder = MediaItem.Builder().setUri(previewUri.toUri())
-        if (!showResultPreview && metadata != null &&
+        if (!showResultPreview && metadata != null && metadata.isImageSource) {
+            val imgDur = (options.trimEndMs ?: metadata.durationMs).coerceIn(1_000L, 60_000L)
+            itemBuilder.setImageDurationMs(imgDur)
+        } else if (!showResultPreview && metadata != null &&
             (options.trimStartMs > 0L || (options.trimEndMs != null && options.trimEndMs < metadata.durationMs))
         ) {
             val end = (options.trimEndMs ?: metadata.durationMs).coerceAtLeast(options.trimStartMs + 500L)
