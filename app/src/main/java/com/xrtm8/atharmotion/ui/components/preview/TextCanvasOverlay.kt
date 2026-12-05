@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -214,6 +215,7 @@ internal fun TextCanvasOverlay(
                             fontFamily = fontFamily,
                             textAlign = TextAlign.Center,
                             style = TextStyle(
+                                textDirection = TextDirection.ContentOrRtl,
                                 drawStyle = Stroke(
                                     width = strokeWidthPx,
                                     join = StrokeJoin.Round,
@@ -228,6 +230,7 @@ internal fun TextCanvasOverlay(
                         fontFamily = fontFamily,
                         textAlign = TextAlign.Center,
                         style = TextStyle(
+                            textDirection = TextDirection.ContentOrRtl,
                             shadow = if (layer.hasShadow) {
                                 Shadow(
                                     color = Color(0xBB000000),

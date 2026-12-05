@@ -805,6 +805,10 @@ object VideoEffectsFactory {
         // Pass 3: Target-resolution CAS Detail + Tone + Vibrance + Anti-banding dither.
         effects += UpscaleGlEffect(paramsProvider = { exportParams }, isLivePreview = false)
 
+        if (plan.kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
+            effects += buildKenBurnsTransformation(plan.kenBurnsMode, plan.effectiveDurationMs)
+        }
+
         // Optional transparent .athar design overlay and/or VideoTextLayer overlay composited at target resolution.
         val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
         AtharProjectBridge.loadOverlayBitmap(plan.atharOverlayPath)?.let { overlayBmp ->
@@ -820,9 +824,6 @@ object VideoEffectsFactory {
         }
         if (overlays.isNotEmpty()) {
             effects += OverlayEffect(overlays)
-        }
-        if (plan.kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
-            effects += buildKenBurnsTransformation(plan.kenBurnsMode, plan.effectiveDurationMs)
         }
         return effects
     }

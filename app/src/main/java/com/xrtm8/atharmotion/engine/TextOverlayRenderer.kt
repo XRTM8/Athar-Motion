@@ -30,9 +30,9 @@ object TextOverlayRenderer {
     ): Bitmap {
         val safeW = width.coerceAtLeast(2)
         val safeH = height.coerceAtLeast(2)
-        val visible = layers.filter { it.isVisibleAt(positionMs) }
-        if (visible.isEmpty()) return createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         val bitmap = createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
+        val visible = layers.filter { it.isVisibleAt(positionMs) }
+        if (visible.isEmpty()) return bitmap
         val canvas = Canvas(bitmap)
 
         val shortEdge = minOf(safeW, safeH).toFloat()
@@ -69,11 +69,13 @@ object TextOverlayRenderer {
             val maxTextW = (safeW * 0.88f).toInt().coerceAtLeast(64)
             val fillLayout = StaticLayout.Builder.obtain(shaped, 0, shaped.length, fillPaint, maxTextW)
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
                 .setIncludePad(false)
                 .build()
             val strokeLayout = strokePaint?.let { sp ->
                 StaticLayout.Builder.obtain(shaped, 0, shaped.length, sp, maxTextW)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                    .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
                     .setIncludePad(false)
                     .build()
             }
@@ -154,9 +156,6 @@ object TextOverlayRenderer {
                 }
                 lastRenderKey = renderKey
                 val next = renderFrameBitmap(context, layers, width, height, posMs)
-                if (existing != null && existing !== next && !existing.isRecycled) {
-                    existing.recycle()
-                }
                 cachedBmp = next
                 return next
             }

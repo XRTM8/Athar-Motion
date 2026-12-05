@@ -438,6 +438,13 @@ fun VideoPreviewStage(
                 )
             }
             exoPlayer.setVideoEffects(effects)
+            if (exoPlayer.playbackState != Player.STATE_IDLE) {
+                val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                val play = exoPlayer.playWhenReady
+                exoPlayer.prepare()
+                if (pos > 0L) exoPlayer.seekTo(pos)
+                exoPlayer.playWhenReady = play
+            }
         }
     }
 
@@ -489,8 +496,18 @@ fun VideoPreviewStage(
             onCaptureActionReady(null)
         } else {
             onCaptureActionReady {
+                val textureView = view.videoSurfaceView as? android.view.TextureView
                 val surfaceView = view.videoSurfaceView as? SurfaceView
-                if (surfaceView == null || surfaceView.width <= 0 || surfaceView.height <= 0 || !surfaceView.holder.surface.isValid) {
+                if (textureView != null && textureView.width > 0 && textureView.height > 0 && textureView.isAvailable) {
+                    val bitmap = createBitmap(textureView.width, textureView.height, Bitmap.Config.ARGB_8888)
+                    val captured = textureView.getBitmap(bitmap)
+                    if (captured != null) {
+                        onSaveSnapshot(captured)
+                    } else {
+                        bitmap.recycle()
+                        onSnapshotFailed()
+                    }
+                } else if (surfaceView == null || surfaceView.width <= 0 || surfaceView.height <= 0 || !surfaceView.holder.surface.isValid) {
                     onSnapshotFailed()
                 } else {
                     val bitmap = createBitmap(surfaceView.width, surfaceView.height, Bitmap.Config.ARGB_8888)
@@ -631,7 +648,8 @@ fun VideoPreviewStage(
                     ) {
                         AndroidView(
                             factory = { ctx ->
-                                PlayerView(ctx).apply {
+                                (android.view.LayoutInflater.from(ctx)
+                                    .inflate(com.xrtm8.atharmotion.R.layout.preview_player_view, null, false) as PlayerView).apply {
                                     useController = false
                                     layoutParams = ViewGroup.LayoutParams(
                                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -684,10 +702,10 @@ fun VideoPreviewStage(
                                 layers = options.textLayers,
                                 selectedLayerId = selectedTextLayerId,
                                 currentPositionMs = if (hasTimedTextLayers) textClockMs else 0L,
-                                videoLeftPx = 0f,
-                                videoTopPx = 0f,
-                                videoWidthPx = stageWidthPx,
-                                videoHeightPx = stageHeightPx,
+                                videoLeftPx = videoLeftPx,
+                                videoTopPx = videoTopPx,
+                                videoWidthPx = videoWidthPx,
+                                videoHeightPx = videoHeightPx,
                                 isInteractive = !isLocked,
                                 onSelectLayer = { id -> onSelectTextLayer(id) },
                                 onMoveLayer = onMoveTextLayer,
