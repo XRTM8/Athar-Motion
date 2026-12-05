@@ -116,9 +116,9 @@ private fun studioTypography(isAmoledWhite: Boolean): Typography {
         bodyLarge = TextStyle(fontFamily = StudioFontFamily, fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, color = primary),
         bodyMedium = TextStyle(fontFamily = StudioFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp, color = primary),
         bodySmall = TextStyle(fontFamily = StudioFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 17.sp, color = secondary),
-        labelLarge = TextStyle(fontFamily = StudioFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, color = primary),
-        labelMedium = TextStyle(fontFamily = StudioFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, color = primary),
-        labelSmall = TextStyle(fontFamily = StudioFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, color = secondary),
+        labelLarge = TextStyle(fontFamily = StudioFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, color = primary, fontFeatureSettings = "tnum"),
+        labelMedium = TextStyle(fontFamily = StudioFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, color = primary, fontFeatureSettings = "tnum"),
+        labelSmall = TextStyle(fontFamily = StudioFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, color = secondary, fontFeatureSettings = "tnum"),
     )
 }
 

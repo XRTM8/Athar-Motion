@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import com.xrtm8.upscale.BuildConfig
 import org.json.JSONObject
 import java.io.File
@@ -181,36 +182,40 @@ object AppUpdater {
     fun downloadAndVerify(
         context: Context,
         info: ReleaseUpdateInfo,
+        isCancelled: () -> Boolean = { false },
         onProgress: (Float) -> Unit,
     ): Result<File> = runCatching {
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         updatesDir.listFiles()?.forEach { it.delete() }
         val targetFile = File(updatesDir, info.assetName)
         val expectedHash = fetchExpectedSha256Fallback(info)
+            ?: error("Missing release SHA-256 verification metadata.")
 
-        val conn = (URL(info.downloadUrl).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            setRequestProperty("User-Agent", "UPSCALE-Studio-Android/${BuildConfig.VERSION_NAME}")
-        }
+        val conn = openHttpsWithRedirects(info.downloadUrl, connectTimeoutMs = 15_000, readTimeoutMs = 30_000)
         val digest = MessageDigest.getInstance("SHA-256")
         try {
             val code = conn.responseCode
             require(code in 200..299) { "Download failed (HTTP $code)." }
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.sizeBytes.takeIf { it > 0 } ?: -1L
             var downloaded = 0L
+            var lastReportedPct = -1
             conn.inputStream.use { input ->
                 targetFile.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
+                        check(!isCancelled()) { "Update download cancelled." }
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
                         digest.update(buffer, 0, read)
                         downloaded += read
                         if (total > 0L) {
-                            onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 0.99f))
+                            val fraction = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 0.99f)
+                            val pct = (fraction * 100f).toInt()
+                            if (pct != lastReportedPct) {
+                                lastReportedPct = pct
+                                onProgress(fraction)
+                            }
                         }
                     }
                 }
@@ -223,15 +228,44 @@ object AppUpdater {
         }
 
         val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
-        if (expectedHash != null) {
-            check(actualSha256.equals(expectedHash, ignoreCase = true)) {
-                "Downloaded APK checksum mismatch."
-            }
+        check(actualSha256.equals(expectedHash, ignoreCase = true)) {
+            "Downloaded APK checksum mismatch."
         }
 
         verifyArchiveCompatibility(context, targetFile, info.versionCode).getOrThrow()
         onProgress(1f)
         targetFile
+    }
+
+    private fun openHttpsWithRedirects(
+        startUrl: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        maxRedirects: Int = 5,
+    ): HttpURLConnection {
+        var currentUrl = startUrl
+        repeat(maxRedirects + 1) {
+            val parsed = URL(currentUrl)
+            require(parsed.protocol.equals("https", ignoreCase = true)) {
+                "Blocked non-HTTPS update redirect."
+            }
+            val conn = (parsed.openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = connectTimeoutMs
+                readTimeout = readTimeoutMs
+                setRequestProperty("User-Agent", "UPSCALE-Studio-Android/${BuildConfig.VERSION_NAME}")
+            }
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 303, 307, 308)) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                require(!location.isNullOrBlank()) { "Redirect missing Location header." }
+                currentUrl = URL(parsed, location).toString()
+            } else {
+                return conn
+            }
+        }
+        error("Too many redirects while downloading update.")
     }
 
     fun verifyArchiveCompatibility(
@@ -297,7 +331,7 @@ object AppUpdater {
     fun createUnknownSourcesSettingsIntent(context: Context): Intent {
         return Intent(
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}"),
+            "package:${context.packageName}".toUri(),
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 

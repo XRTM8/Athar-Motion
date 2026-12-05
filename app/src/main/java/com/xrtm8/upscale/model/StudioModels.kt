@@ -1,5 +1,8 @@
 package com.xrtm8.upscale.model
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class AppLanguage(val code: String, val isRtl: Boolean) {
@@ -68,8 +71,10 @@ data class BatchQueueItem(
     val id: String,
     val metadata: VideoMetadata,
     val status: BatchItemStatus = BatchItemStatus.QUEUED,
+    val postFormatOverride: PostFormat? = null,
     val outputUriString: String? = null,
     val outputSizeBytes: Long = 0L,
+    val error: AppError? = null,
     val errorMessage: String? = null,
 )
 
@@ -78,7 +83,14 @@ enum class EnhancementPreset {
     CRISP_TEXT,
     LOW_LIGHT,
     CINEMA,
+    SOCIAL_POP,
     CUSTOM,
+}
+
+enum class FourKBlockReason {
+    NONE,
+    PLATFORM_LIMIT,
+    DEVICE_UNSUPPORTED,
 }
 
 sealed interface AppError {
@@ -95,6 +107,7 @@ sealed interface AppError {
         val expectedWidth: Int,
         val expectedHeight: Int,
     ) : AppError
+    data object ExportTimedOut : AppError
     data class GenericFailure(val detail: String) : AppError
 }
 
@@ -131,6 +144,12 @@ data class DeviceCapabilities(
         OutputResolution.FHD_1080P -> supports1080pHevc || supports4kHevc
         OutputResolution.UHD_4K -> supports4kHevc
     }
+
+    fun fourKBlockReason(platform: PlatformPreset): FourKBlockReason = when {
+        platform in setOf(PlatformPreset.INSTAGRAM, PlatformPreset.FACEBOOK) -> FourKBlockReason.PLATFORM_LIMIT
+        !supports4k -> FourKBlockReason.DEVICE_UNSUPPORTED
+        else -> FourKBlockReason.NONE
+    }
 }
 
 data class CustomPreset(
@@ -156,18 +175,22 @@ data class ExportOptions(
     val codec: VideoCodecChoice = VideoCodecChoice.H264,
     val targetFps: TargetFps = TargetFps.SOURCE,
     val preset: EnhancementPreset = EnhancementPreset.NATURAL,
+    val activeCustomPresetId: String? = null,
     val deblockStrength: Float = 0.25f,
-    val denoiseStrength: Float = 0.45f,
-    val detailStrength: Float = 0.65f,
-    val clarityStrength: Float = 0.25f,
-    val vibranceStrength: Float = 0.10f,
+    val denoiseStrength: Float = 0.40f,
+    val detailStrength: Float = 0.70f,
+    val clarityStrength: Float = 0.28f,
+    val vibranceStrength: Float = 0.14f,
     val exposureStrength: Float = 0f,
     val warmthStrength: Float = 0f,
-    val contrastStrength: Float = 0f,
-    val shadowsStrength: Float = 0f,
+    val contrastStrength: Float = 0.04f,
+    val shadowsStrength: Float = 0.04f,
+    val antiBanding: Boolean = true,
+    val audioNormalize: Boolean = true,
     val muteAudio: Boolean = false,
     val audioQuality: AudioQuality = AudioQuality.AAC_192,
     val keepHdr: Boolean = false,
+    val rotationDegrees: Int = 0,
     val cropOffsetX: Float = 0f,
     val cropOffsetY: Float = 0f,
     val trimStartMs: Long = 0L,
@@ -175,6 +198,7 @@ data class ExportOptions(
 ) {
     fun withCustomPreset(custom: CustomPreset): ExportOptions = copy(
         preset = EnhancementPreset.CUSTOM,
+        activeCustomPresetId = custom.id,
         deblockStrength = custom.deblockStrength.coerceIn(0f, 1f),
         denoiseStrength = custom.denoiseStrength.coerceIn(0f, 1f),
         detailStrength = custom.detailStrength.coerceIn(0f, 1f),
@@ -189,51 +213,68 @@ data class ExportOptions(
     fun withPreset(targetPreset: EnhancementPreset): ExportOptions = when (targetPreset) {
         EnhancementPreset.NATURAL -> copy(
             preset = EnhancementPreset.NATURAL,
+            activeCustomPresetId = null,
             deblockStrength = 0.25f,
-            denoiseStrength = 0.45f,
-            detailStrength = 0.65f,
-            clarityStrength = 0.25f,
-            vibranceStrength = 0.10f,
+            denoiseStrength = 0.40f,
+            detailStrength = 0.70f,
+            clarityStrength = 0.28f,
+            vibranceStrength = 0.14f,
             exposureStrength = 0f,
             warmthStrength = 0f,
-            contrastStrength = 0f,
-            shadowsStrength = 0f,
+            contrastStrength = 0.04f,
+            shadowsStrength = 0.04f,
+        )
+        EnhancementPreset.SOCIAL_POP -> copy(
+            preset = EnhancementPreset.SOCIAL_POP,
+            activeCustomPresetId = null,
+            deblockStrength = 0.30f,
+            denoiseStrength = 0.35f,
+            detailStrength = 0.85f,
+            clarityStrength = 0.42f,
+            vibranceStrength = 0.26f,
+            exposureStrength = 0.04f,
+            warmthStrength = 0.04f,
+            contrastStrength = 0.14f,
+            shadowsStrength = 0.14f,
         )
         EnhancementPreset.CRISP_TEXT -> copy(
             preset = EnhancementPreset.CRISP_TEXT,
-            deblockStrength = 0.20f,
-            denoiseStrength = 0.20f,
-            detailStrength = 0.85f,
-            clarityStrength = 0.35f,
-            vibranceStrength = 0.05f,
-            exposureStrength = 0.05f,
+            activeCustomPresetId = null,
+            deblockStrength = 0.22f,
+            denoiseStrength = 0.18f,
+            detailStrength = 0.90f,
+            clarityStrength = 0.36f,
+            vibranceStrength = 0.06f,
+            exposureStrength = 0.04f,
             warmthStrength = 0f,
-            contrastStrength = 0.12f,
-            shadowsStrength = 0.05f,
+            contrastStrength = 0.14f,
+            shadowsStrength = 0.06f,
         )
         EnhancementPreset.LOW_LIGHT -> copy(
             preset = EnhancementPreset.LOW_LIGHT,
-            deblockStrength = 0.45f,
-            denoiseStrength = 0.75f,
-            detailStrength = 0.45f,
-            clarityStrength = 0.25f,
-            vibranceStrength = 0.15f,
-            exposureStrength = 0.18f,
+            activeCustomPresetId = null,
+            deblockStrength = 0.48f,
+            denoiseStrength = 0.72f,
+            detailStrength = 0.50f,
+            clarityStrength = 0.26f,
+            vibranceStrength = 0.16f,
+            exposureStrength = 0.20f,
             warmthStrength = 0.05f,
-            contrastStrength = 0.05f,
-            shadowsStrength = 0.28f,
+            contrastStrength = 0.06f,
+            shadowsStrength = 0.34f,
         )
         EnhancementPreset.CINEMA -> copy(
             preset = EnhancementPreset.CINEMA,
+            activeCustomPresetId = null,
             deblockStrength = 0.15f,
-            denoiseStrength = 0.30f,
-            detailStrength = 0.55f,
-            clarityStrength = 0.40f,
-            vibranceStrength = 0.22f,
+            denoiseStrength = 0.28f,
+            detailStrength = 0.58f,
+            clarityStrength = 0.42f,
+            vibranceStrength = 0.24f,
             exposureStrength = -0.04f,
-            warmthStrength = 0.14f,
-            contrastStrength = 0.16f,
-            shadowsStrength = -0.08f,
+            warmthStrength = 0.15f,
+            contrastStrength = 0.18f,
+            shadowsStrength = -0.06f,
         )
         EnhancementPreset.CUSTOM -> copy(preset = EnhancementPreset.CUSTOM)
     }
@@ -241,7 +282,7 @@ data class ExportOptions(
     fun normalizedForPlatform(capabilities: DeviceCapabilities): ExportOptions {
         val validFormats = allowedFormats(platform)
         val nextFormat = if (postFormat in validFormats) postFormat else validFormats.first()
-        val allow4k = capabilities.supports4k && platform !in setOf(PlatformPreset.INSTAGRAM, PlatformPreset.FACEBOOK)
+        val allow4k = capabilities.fourKBlockReason(platform) == FourKBlockReason.NONE
         val nextRes = if (resolution == OutputResolution.UHD_4K && !allow4k) {
             OutputResolution.FHD_1080P
         } else {
@@ -255,10 +296,13 @@ data class ExportOptions(
         } else {
             codec
         }
+        val normRot = ((rotationDegrees % 360) + 360) % 360
+        val cleanRot = if (normRot in setOf(0, 90, 180, 270)) normRot else 0
         return copy(
             postFormat = nextFormat,
             resolution = nextRes,
             codec = nextCodec,
+            rotationDegrees = cleanRot,
             deblockStrength = deblockStrength.coerceIn(0f, 1f),
             denoiseStrength = denoiseStrength.coerceIn(0f, 1f),
             detailStrength = detailStrength.coerceIn(0f, 1f),
@@ -311,8 +355,10 @@ data class ExportPlan(
     val useHevc: Boolean,
     val toneMapHdrToSdr: Boolean,
     val muteAudio: Boolean,
+    val audioNormalize: Boolean,
     val audioBitrateBps: Int = 192_000,
     val targetFps: Int?,
+    val rotationDegrees: Int,
     val trimStartMs: Long,
     val trimEndMs: Long,
     val effectiveDurationMs: Long,
@@ -332,6 +378,8 @@ sealed interface ExportState {
         val totalMs: Long,
         val outputName: String,
         val startedAtMs: Long = 0L,
+        val batchIndex: Int = 0,
+        val batchTotal: Int = 0,
     ) : ExportState {
         fun estimatedRemainingSeconds(nowMs: Long): Long? {
             if (startedAtMs <= 0L || progress < 0.05f || progress >= 0.99f) return null
@@ -364,17 +412,28 @@ object ExportPlanCalculator {
             )
         }
         val options = rawOptions.normalizedForPlatform(capabilities)
+        val effectiveSourceWidth = if (options.rotationDegrees % 180 != 0) source.displayHeight else source.displayWidth
+        val effectiveSourceHeight = if (options.rotationDegrees % 180 != 0) source.displayWidth else source.displayHeight
+
         val (width, height) = targetDimensions(
             format = options.postFormat,
             resolution = options.resolution,
-            sourceWidth = source.displayWidth,
-            sourceHeight = source.displayHeight,
+            sourceWidth = effectiveSourceWidth,
+            sourceHeight = effectiveSourceHeight,
         )
 
         val trimStart = options.trimStartMs.coerceIn(0L, (source.durationMs - 500L).coerceAtLeast(0L))
         val rawEnd = options.trimEndMs ?: source.durationMs
         val trimEnd = rawEnd.coerceIn((trimStart + 500L).coerceAtMost(source.durationMs), source.durationMs)
         val effectiveDuration = (trimEnd - trimStart).coerceAtLeast(1L)
+
+        val requestedFps = options.targetFps.fps
+        val effectiveTargetFps = if (requestedFps != null && source.frameRate > requestedFps + 1.0) {
+            requestedFps
+        } else {
+            null
+        }
+        val outputFps = (effectiveTargetFps?.toDouble() ?: source.frameRate).coerceAtLeast(24.0)
 
         val useHevc = options.codec == VideoCodecChoice.HEVC &&
             capabilities.supportsHevcFor(options.resolution)
@@ -385,19 +444,13 @@ object ExportPlanCalculator {
             source = source,
             targetWidth = width,
             targetHeight = height,
+            outputFps = outputFps,
         )
-
-        val requestedFps = options.targetFps.fps
-        val effectiveTargetFps = if (requestedFps != null && source.frameRate > requestedFps + 1.0) {
-            requestedFps
-        } else {
-            null
-        }
 
         val cropRect = if (options.framing == FramingMode.COVER) {
             computeCoverCrop(
-                sourceWidth = source.displayWidth,
-                sourceHeight = source.displayHeight,
+                sourceWidth = effectiveSourceWidth,
+                sourceHeight = effectiveSourceHeight,
                 targetWidth = width,
                 targetHeight = height,
                 offsetX = options.cropOffsetX,
@@ -415,8 +468,10 @@ object ExportPlanCalculator {
             useHevc = useHevc,
             toneMapHdrToSdr = source.isHdr && !options.keepHdr,
             muteAudio = muteAudio,
+            audioNormalize = !muteAudio && options.audioNormalize,
             audioBitrateBps = if (muteAudio) 0 else options.audioQuality.bitrateBps,
             targetFps = effectiveTargetFps,
+            rotationDegrees = options.rotationDegrees,
             trimStartMs = trimStart,
             trimEndMs = trimEnd,
             effectiveDurationMs = effectiveDuration,
@@ -437,12 +492,12 @@ object ExportPlanCalculator {
         return Result.success(plan)
     }
 
-    fun buildSmartOutputName(sourceName: String, options: ExportOptions): String {
+    fun buildSmartOutputName(sourceName: String, options: ExportOptions, nowMs: Long = System.currentTimeMillis()): String {
         val base = sourceName
             .substringBeforeLast('.')
             .replace(Regex("[^A-Za-z0-9\\u0600-\\u06FF_-]+"), "_")
             .trim('_')
-            .take(28)
+            .take(24)
             .ifBlank { "Video" }
         val plat = when (options.platform) {
             PlatformPreset.INSTAGRAM -> "IG"
@@ -452,8 +507,8 @@ object ExportPlanCalculator {
         }
         val fmt = options.postFormat.name.lowercase().replaceFirstChar { it.uppercase() }
         val res = options.resolution.label
-        val suffix = (System.currentTimeMillis() / 1000L) % 10_000L
-        return "UPSCALE_${base}_${plat}_${fmt}_${res}_$suffix.mp4"
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(nowMs))
+        return "UPSCALE_${base}_${plat}_${fmt}_${res}_$stamp.mp4"
     }
 
     fun targetDimensions(
@@ -501,6 +556,7 @@ object ExportPlanCalculator {
         source: VideoMetadata? = null,
         targetWidth: Int = 0,
         targetHeight: Int = 0,
+        outputFps: Double = 30.0,
     ): Int {
         val effectiveRes = if (resolution == OutputResolution.SOURCE) {
             val minEdge = minOf(targetWidth, targetHeight)
@@ -508,16 +564,17 @@ object ExportPlanCalculator {
         } else {
             resolution
         }
+        val fpsScale = if (outputFps >= 48.0) 1.25 else 1.0
         val ceilingBase = when (effectiveRes) {
             OutputResolution.SOURCE, OutputResolution.FHD_1080P -> when (quality) {
-                QualityMode.MAXIMUM -> 10_000_000
-                QualityMode.BALANCED -> 6_000_000
-                QualityMode.COMPACT -> 3_500_000
+                QualityMode.MAXIMUM -> (12_000_000 * fpsScale).roundToInt()
+                QualityMode.BALANCED -> (7_000_000 * fpsScale).roundToInt()
+                QualityMode.COMPACT -> (3_800_000 * fpsScale).roundToInt()
             }
             OutputResolution.UHD_4K -> when (quality) {
-                QualityMode.MAXIMUM -> 24_000_000
-                QualityMode.BALANCED -> 16_000_000
-                QualityMode.COMPACT -> 9_000_000
+                QualityMode.MAXIMUM -> (28_000_000 * fpsScale).roundToInt()
+                QualityMode.BALANCED -> (18_000_000 * fpsScale).roundToInt()
+                QualityMode.COMPACT -> (10_000_000 * fpsScale).roundToInt()
             }
         }
         val ceilingBps = if (hevc) (ceilingBase * 0.78).roundToInt() else ceilingBase
@@ -541,13 +598,13 @@ object ExportPlanCalculator {
         val multiplier = if (quality == QualityMode.COMPACT) {
             if (upscaleRatio <= 1.05) 0.72 else (0.72 * kotlin.math.sqrt(upscaleRatio)).coerceAtMost(1.05)
         } else if (upscaleRatio <= 1.05) {
-            if (quality == QualityMode.MAXIMUM) 1.25 else 1.05
+            if (quality == QualityMode.MAXIMUM) 1.30 else 1.08
         } else {
             val scale = kotlin.math.sqrt(upscaleRatio)
             if (quality == QualityMode.MAXIMUM) {
-                (1.25 * scale).coerceAtMost(1.8)
+                (1.30 * scale).coerceAtMost(1.9)
             } else {
-                (1.05 * scale).coerceAtMost(1.5)
+                (1.08 * scale).coerceAtMost(1.55)
             }
         }
 
@@ -557,8 +614,8 @@ object ExportPlanCalculator {
         }
 
         val minFloor = when (effectiveRes) {
-            OutputResolution.SOURCE, OutputResolution.FHD_1080P -> if (quality == QualityMode.COMPACT) 800_000 else 1_200_000
-            OutputResolution.UHD_4K -> if (quality == QualityMode.COMPACT) 2_500_000 else 4_000_000
+            OutputResolution.SOURCE, OutputResolution.FHD_1080P -> if (quality == QualityMode.COMPACT) 800_000 else 1_400_000
+            OutputResolution.UHD_4K -> if (quality == QualityMode.COMPACT) 2_500_000 else 4_500_000
         }
         return sourceCappedBps.roundToInt().coerceIn(minFloor.coerceAtMost(ceilingBps), ceilingBps)
     }

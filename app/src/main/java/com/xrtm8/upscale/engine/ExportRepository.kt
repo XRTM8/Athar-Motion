@@ -5,7 +5,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.core.net.toUri
+import com.xrtm8.upscale.data.PreferencesStore
 import com.xrtm8.upscale.model.AppError
+import com.xrtm8.upscale.model.BatchItemStatus
+import com.xrtm8.upscale.model.BatchQueueItem
 import com.xrtm8.upscale.model.ExportOptions
 import com.xrtm8.upscale.model.ExportPlan
 import com.xrtm8.upscale.model.ExportState
@@ -14,8 +18,20 @@ import com.xrtm8.upscale.model.VideoMetadata
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+
+data class ActiveExportRequest(
+    val jobId: String,
+    val source: VideoMetadata,
+    val options: ExportOptions,
+    val plan: ExportPlan,
+    val batchItemId: String? = null,
+    val batchIndex: Int = 0,
+    val batchTotal: Int = 0,
+)
 
 object ExportRepository {
     const val EXPORT_CHANNEL_ID = "upscale_export_channel"
@@ -23,11 +39,52 @@ object ExportRepository {
     private val _state = MutableStateFlow<ExportState>(ExportState.Idle)
     val state: StateFlow<ExportState> = _state.asStateFlow()
 
+    private val _batchQueue = MutableStateFlow<List<BatchQueueItem>>(emptyList())
+    val batchQueue: StateFlow<List<BatchQueueItem>> = _batchQueue.asStateFlow()
+
+    private val _isBatchRunning = MutableStateFlow(false)
+    val isBatchRunning: StateFlow<Boolean> = _isBatchRunning.asStateFlow()
+
+    private val pendingSingleJobs = ConcurrentHashMap<String, ActiveExportRequest>()
+
+    @Volatile
+    private var activeBatchOptions: ExportOptions? = null
+
     @Volatile
     private var activeCancelCallback: (() -> Unit)? = null
 
+    fun initFromPrefs(context: Context) {
+        if (_batchQueue.value.isEmpty()) {
+            _batchQueue.value = PreferencesStore(context).loadBatchQueue()
+        }
+    }
+
     fun setState(next: ExportState) {
         _state.value = next
+    }
+
+    fun setBatchRunning(running: Boolean) {
+        _isBatchRunning.value = running
+    }
+
+    fun enqueueSingleJob(request: ActiveExportRequest) {
+        pendingSingleJobs[request.jobId] = request
+    }
+
+    fun takeSingleJob(jobId: String): ActiveExportRequest? = pendingSingleJobs.remove(jobId)
+
+    fun setActiveBatchOptions(options: ExportOptions?) {
+        activeBatchOptions = options
+    }
+
+    fun getActiveBatchOptions(): ExportOptions? = activeBatchOptions
+
+    fun updateBatchQueue(context: Context, transform: (List<BatchQueueItem>) -> List<BatchQueueItem>) {
+        _batchQueue.update { current ->
+            val updated = transform(current)
+            PreferencesStore(context).saveBatchQueue(updated)
+            updated
+        }
     }
 
     fun registerCancel(callback: (() -> Unit)?) {
@@ -163,10 +220,30 @@ object ExportRepository {
         }
         uri
     }
-}
 
-data class ActiveExportRequest(
-    val source: VideoMetadata,
-    val options: ExportOptions,
-    val plan: ExportPlan,
-)
+    fun retryFailedBatchItems(context: Context) {
+        updateBatchQueue(context) { list ->
+            list.map { item ->
+                if (item.status == BatchItemStatus.FAILED || item.status == BatchItemStatus.CANCELLED) {
+                    item.copy(status = BatchItemStatus.QUEUED, error = null, errorMessage = null)
+                } else {
+                    item
+                }
+            }
+        }
+    }
+
+    fun hasQueuedBatchItems(): Boolean = _batchQueue.value.any { it.status == BatchItemStatus.QUEUED }
+
+    fun markPendingBatchCancelled(context: Context) {
+        updateBatchQueue(context) { list ->
+            list.map { item ->
+                if (item.status == BatchItemStatus.RUNNING) {
+                    item.copy(status = BatchItemStatus.CANCELLED)
+                } else {
+                    item
+                }
+            }
+        }
+    }
+}

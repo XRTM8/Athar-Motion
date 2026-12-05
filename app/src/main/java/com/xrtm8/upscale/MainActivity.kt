@@ -18,6 +18,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.xrtm8.upscale.engine.AppUpdater
@@ -99,9 +100,14 @@ class MainActivity : ComponentActivity() {
                     onCloseSheet = viewModel::closeSheet,
                     onToggleSplitCompare = viewModel::toggleSplitCompare,
                     onSplitPositionChange = viewModel::updateSplitPosition,
+                    onHoldCompareOriginal = viewModel::setHoldCompareOriginal,
+                    onToggleSimulateCompression = viewModel::toggleSimulateCompression,
+                    onApplySuggestedPreset = viewModel::applySuggestedPreset,
+                    onDismissSuggestedPreset = viewModel::dismissSuggestedPreset,
                     onToggleSafeZones = viewModel::toggleSafeZones,
                     onToggleZoom = viewModel::toggleZoom,
                     onZoomChange = viewModel::updateZoom,
+                    onRotateFrame = viewModel::rotateFrame90,
                     onSetShowResult = viewModel::setShowResultPreview,
                     onUpdateOptions = viewModel::updateOptions,
                     onApplyPreset = viewModel::applyPreset,
@@ -120,6 +126,8 @@ class MainActivity : ComponentActivity() {
                             viewModel.startExport()
                         }
                     },
+                    onStartFullExportAfterSample = viewModel::startFullExportAfterSample,
+                    onExportBundle = viewModel::exportSocialBundle,
                     onCancelExport = viewModel::cancelExport,
                     onPickBatchVideos = {
                         pickBatchVideosLauncher.launch(
@@ -128,6 +136,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onRemoveBatchItem = viewModel::removeBatchItem,
                     onClearDoneBatch = viewModel::clearCompletedBatchItems,
+                    onRetryFailedBatch = viewModel::retryFailedBatchItems,
                     onStartBatchExport = viewModel::startBatchExport,
                     onSeekPreview = viewModel::requestPreviewSeek,
                     onOpenOutput = viewModel::openCompletedOutput,
@@ -136,8 +145,9 @@ class MainActivity : ComponentActivity() {
                     onShareRecent = { item -> viewModel.shareVideoUri(item.uriString, item.name) },
                     onImportRecent = { item ->
                         viewModel.closeSheet()
-                        viewModel.importVideo(Uri.parse(item.uriString))
+                        viewModel.importVideo(item.uriString.toUri())
                     },
+                    onDeleteRecent = viewModel::deleteRecentExport,
                     onRefreshRecents = viewModel::refreshRecentExports,
                     onDismissError = viewModel::dismissError,
                     onCheckUpdate = { viewModel.checkForUpdates(manual = true) },

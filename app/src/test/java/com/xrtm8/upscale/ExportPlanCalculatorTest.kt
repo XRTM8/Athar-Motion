@@ -152,10 +152,15 @@ class ExportPlanCalculatorTest {
     fun enhancementPresetsConfigureDistinctFilterProfiles() {
         val lowLight = ExportOptions().withPreset(EnhancementPreset.LOW_LIGHT)
         assertEquals(EnhancementPreset.LOW_LIGHT, lowLight.preset)
-        assertEquals(0.75f, lowLight.denoiseStrength, 0.001f)
+        assertEquals(0.72f, lowLight.denoiseStrength, 0.001f)
 
         val crisp = ExportOptions().withPreset(EnhancementPreset.CRISP_TEXT)
-        assertEquals(0.85f, crisp.detailStrength, 0.001f)
+        assertEquals(0.90f, crisp.detailStrength, 0.001f)
+
+        val social = ExportOptions().withPreset(EnhancementPreset.SOCIAL_POP)
+        assertEquals(EnhancementPreset.SOCIAL_POP, social.preset)
+        assertEquals(0.85f, social.detailStrength, 0.001f)
+        assertEquals(0.26f, social.vibranceStrength, 0.001f)
     }
 
     @Test
@@ -170,6 +175,7 @@ class ExportPlanCalculatorTest {
         )
         assertTrue(name.startsWith("UPSCALE_My_Clip_2026_TT_Reel_1080p_"))
         assertTrue(name.endsWith(".mp4"))
+        assertTrue(Regex(".*_\\d{8}_\\d{6}\\.mp4$").matches(name))
     }
 
     @Test
@@ -277,7 +283,43 @@ class ExportPlanCalculatorTest {
             ExportOptions(quality = QualityMode.MAXIMUM, resolution = OutputResolution.FHD_1080P),
             capableDevice(),
         ).getOrThrow()
-        assertEquals(10_000_000, plan1080.bitrateBps)
+        assertEquals(12_000_000, plan1080.bitrateBps)
+    }
+
+    @Test
+    fun rotationSwapsEffectiveSourceDimensionsAndFourKReasonIsAccurate() {
+        val wide1080 = sampleVideo(width = 1920, height = 1080)
+        val rotatedPlan = ExportPlanCalculator.buildPlan(
+            wide1080,
+            ExportOptions(postFormat = PostFormat.ORIGINAL, resolution = OutputResolution.SOURCE, rotationDegrees = 90),
+            capableDevice(),
+        ).getOrThrow()
+        assertEquals(1080, rotatedPlan.targetWidth)
+        assertEquals(1920, rotatedPlan.targetHeight)
+        assertEquals(90, rotatedPlan.rotationDegrees)
+
+        val caps = capableDevice()
+        assertEquals(
+            com.xrtm8.upscale.model.FourKBlockReason.PLATFORM_LIMIT,
+            caps.fourKBlockReason(PlatformPreset.INSTAGRAM),
+        )
+        assertEquals(
+            com.xrtm8.upscale.model.FourKBlockReason.NONE,
+            caps.fourKBlockReason(PlatformPreset.YOUTUBE),
+        )
+        assertEquals(
+            com.xrtm8.upscale.model.FourKBlockReason.DEVICE_UNSUPPORTED,
+            caps.copy(supports4kH264 = false, supports4kHevc = false).fourKBlockReason(PlatformPreset.YOUTUBE),
+        )
+    }
+
+    @Test
+    fun sixtyFpsSourceReceivesHigherBitrateCeilingThanThirtyFps() {
+        val thirty = sampleVideo(width = 1080, height = 1920, durationMs = 10_000L).copy(sizeBytes = 60_000_000L, frameRate = 30.0)
+        val sixty = thirty.copy(frameRate = 60.0)
+        val p30 = ExportPlanCalculator.buildPlan(thirty, ExportOptions(quality = QualityMode.MAXIMUM), capableDevice()).getOrThrow()
+        val p60 = ExportPlanCalculator.buildPlan(sixty, ExportOptions(quality = QualityMode.MAXIMUM), capableDevice()).getOrThrow()
+        assertTrue(p60.bitrateBps > p30.bitrateBps)
     }
 
     @Test

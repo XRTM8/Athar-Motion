@@ -3,8 +3,10 @@
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +14,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,27 +29,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.CropFree
+import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -88,16 +85,14 @@ import com.xrtm8.upscale.model.OutputResolution
 import com.xrtm8.upscale.model.PostFormat
 import com.xrtm8.upscale.ui.components.BatchQueueBottomSheet
 import com.xrtm8.upscale.ui.components.ExportStatusStrip
-import com.xrtm8.upscale.ui.components.OutputBottomSheet
-import com.xrtm8.upscale.ui.components.ProcessingBottomSheet
+import com.xrtm8.upscale.ui.components.OutputToolPanel
+import com.xrtm8.upscale.ui.components.ProcessingToolPanel
 import com.xrtm8.upscale.ui.components.RecentExportsBottomSheet
 import com.xrtm8.upscale.ui.components.UpdateNoticeStrip
 import com.xrtm8.upscale.ui.components.VideoPreviewStage
-import com.xrtm8.upscale.ui.components.formatSizeMb
 import com.xrtm8.upscale.ui.theme.LocalAmoledWhite
 import com.xrtm8.upscale.ui.theme.StudioColors
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.roundToInt
 
 @Composable
 fun StudioScreen(
@@ -110,9 +105,14 @@ fun StudioScreen(
     onCloseSheet: () -> Unit,
     onToggleSplitCompare: () -> Unit,
     onSplitPositionChange: (Float) -> Unit,
+    onHoldCompareOriginal: (Boolean) -> Unit,
+    onToggleSimulateCompression: () -> Unit,
+    onApplySuggestedPreset: () -> Unit,
+    onDismissSuggestedPreset: () -> Unit,
     onToggleSafeZones: () -> Unit,
     onToggleZoom: () -> Unit,
     onZoomChange: (Float) -> Unit,
+    onRotateFrame: () -> Unit,
     onSetShowResult: (Boolean) -> Unit,
     onUpdateOptions: ((ExportOptions) -> ExportOptions) -> Unit,
     onApplyPreset: (EnhancementPreset) -> Unit,
@@ -123,10 +123,13 @@ fun StudioScreen(
     onSaveSnapshot: (Bitmap) -> Unit,
     onSnapshotFailed: () -> Unit,
     onStartExport: () -> Unit,
+    onStartFullExportAfterSample: () -> Unit,
+    onExportBundle: () -> Unit,
     onCancelExport: () -> Unit,
     onPickBatchVideos: () -> Unit,
     onRemoveBatchItem: (String) -> Unit,
     onClearDoneBatch: () -> Unit,
+    onRetryFailedBatch: () -> Unit,
     onStartBatchExport: () -> Unit,
     onSeekPreview: (Long) -> Unit,
     onOpenOutput: () -> Unit,
@@ -134,6 +137,7 @@ fun StudioScreen(
     onOpenRecent: (RecentExportItem) -> Unit,
     onShareRecent: (RecentExportItem) -> Unit,
     onImportRecent: (RecentExportItem) -> Unit,
+    onDeleteRecent: (RecentExportItem) -> Unit,
     onRefreshRecents: () -> Unit,
     onDismissError: () -> Unit,
     onCheckUpdate: () -> Unit,
@@ -175,6 +179,8 @@ fun StudioScreen(
     val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
     val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
 
+    val isToolPanelOpen = state.activeSheet == StudioSheet.PROCESSING || state.activeSheet == StudioSheet.OUTPUT
+
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         Column(
             modifier = Modifier
@@ -183,6 +189,7 @@ fun StudioScreen(
                 .safeDrawingPadding()
                 .animateContentSize(),
         ) {
+            // Top bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -226,7 +233,7 @@ fun StudioScreen(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onCheckUpdate()
                                 }
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             if (hasReadyUpdate) {
                                 Box(
@@ -247,11 +254,11 @@ fun StudioScreen(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(pillBg)
                                 .border(0.5.dp, barBorder, CircleShape)
@@ -265,14 +272,14 @@ fun StudioScreen(
                                 imageVector = Icons.Rounded.Layers,
                                 contentDescription = strings.batchQueue,
                                 tint = if (state.batchQueue.isNotEmpty()) accentText else primaryText,
-                                modifier = Modifier.size(17.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
 
                         if (state.recentExports.isNotEmpty()) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(38.dp)
                                     .clip(CircleShape)
                                     .background(pillBg)
                                     .border(0.5.dp, barBorder, CircleShape)
@@ -286,14 +293,14 @@ fun StudioScreen(
                                     imageVector = Icons.Rounded.History,
                                     contentDescription = strings.exportsHistory,
                                     tint = primaryText,
-                                    modifier = Modifier.size(17.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(pillBg)
                                 .border(0.5.dp, barBorder, CircleShape)
@@ -307,16 +314,16 @@ fun StudioScreen(
                                 imageVector = if (isAmoledWhite) Icons.Default.DarkMode else Icons.Default.LightMode,
                                 contentDescription = strings.toggleTheme,
                                 tint = if (isAmoledWhite) StudioColors.DarkText else accentText,
-                                modifier = Modifier.size(17.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(17.dp))
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(19.dp))
                                 .background(pillBg)
-                                .border(0.5.dp, barBorder, RoundedCornerShape(17.dp))
+                                .border(0.5.dp, barBorder, RoundedCornerShape(19.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onToggleLanguage()
@@ -349,12 +356,13 @@ fun StudioScreen(
                 )
             }
 
+            // Center Video Preview Stage (always un-obscured!)
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (state.source != null) {
                     Row(
@@ -407,6 +415,7 @@ fun StudioScreen(
                     shaderParamsRef = shaderParamsRef,
                     splitCompareEnabled = state.splitCompareEnabled,
                     splitPosition = state.splitPosition,
+                    isHoldComparingOriginal = state.isHoldComparingOriginal,
                     showSafeZones = state.showSafeZones,
                     previewZoom = state.previewZoom,
                     showResultPreview = state.showResultPreview,
@@ -419,6 +428,7 @@ fun StudioScreen(
                         onUpdateOptions { it.copy(postFormat = format) }
                     },
                     onSplitPositionChange = onSplitPositionChange,
+                    onHoldCompareOriginal = onHoldCompareOriginal,
                     onCropOffsetChange = { ox, oy ->
                         onUpdateOptions { it.copy(cropOffsetX = ox, cropOffsetY = oy) }
                     },
@@ -451,6 +461,12 @@ fun StudioScreen(
                                     label = strings.compare,
                                     active = state.splitCompareEnabled,
                                     onClick = onToggleSplitCompare,
+                                )
+                                MiniChipButton(
+                                    icon = Icons.Rounded.Grain,
+                                    label = strings.simulateCompression,
+                                    active = state.simulateCompression,
+                                    onClick = onToggleSimulateCompression,
                                 )
                                 MiniChipButton(
                                     icon = Icons.Rounded.CropFree,
@@ -494,41 +510,122 @@ fun StudioScreen(
                         }
                     }
 
-                    val meta = state.activePreviewMetadata
-                    if (meta != null) {
-                        val hdrTag = if (meta.isHdr) " · HDR" else ""
-                        Text(
-                            text = "\u2066${meta.displayWidth} × ${meta.displayHeight}\u2069 · \u2066%.1fs · %.0f fps%s\u2069".format(
-                                meta.durationMs / 1000.0,
-                                meta.frameRate,
-                                hdrTag,
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = secondaryText,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        )
-                    }
-
-                    if (!state.showResultPreview && state.exportState is ExportState.Idle) {
-                        val srcShort = minOf(state.source.displayWidth, state.source.displayHeight)
-                        val isLandscapeSrc = state.source.displayWidth > state.source.displayHeight
-                        val hintText = when {
-                            isLandscapeSrc && state.options.postFormat == PostFormat.REEL && state.options.framing == FramingMode.CONTAIN ->
-                                strings.recommendCoverHint
-                            srcShort < 1080 && state.options.resolution == OutputResolution.FHD_1080P ->
-                                strings.recommendUpscaleHint
-                            else -> null
+                    if (!isToolPanelOpen) {
+                        val suggestion = state.suggestedPreset
+                        if (suggestion != null && !state.showResultPreview && state.exportState is ExportState.Idle) {
+                            val suggestionText = when (suggestion) {
+                                EnhancementPreset.LOW_LIGHT -> strings.suggestLowLight
+                                EnhancementPreset.SOCIAL_POP -> strings.suggestSocialPop
+                                else -> null
+                            }
+                            if (suggestionText != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(StudioColors.BurgundyMuted)
+                                        .border(0.5.dp, accentText.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                        .clickable(onClick = onApplySuggestedPreset)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = suggestionText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accentText,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = strings.close,
+                                        tint = secondaryText,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable(onClick = onDismissSuggestedPreset),
+                                    )
+                                }
+                            }
                         }
-                        if (hintText != null) {
+
+                        val meta = state.activePreviewMetadata
+                        if (meta != null) {
+                            val hdrTag = if (meta.isHdr) " · HDR" else ""
                             Text(
-                                text = hintText,
+                                text = "\u2066${meta.displayWidth} × ${meta.displayHeight}\u2069 · \u2066%.1fs · %.0f fps%s\u2069".format(
+                                    meta.durationMs / 1000.0,
+                                    meta.frameRate,
+                                    hdrTag,
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = accentText,
+                                color = secondaryText,
                                 modifier = Modifier.align(Alignment.CenterHorizontally),
                             )
                         }
+
+                        if (!state.showResultPreview && state.exportState is ExportState.Idle) {
+                            val srcShort = minOf(state.source.displayWidth, state.source.displayHeight)
+                            val isLandscapeSrc = state.source.displayWidth > state.source.displayHeight
+                            val hintText = when {
+                                isLandscapeSrc && state.options.postFormat == PostFormat.REEL && state.options.framing == FramingMode.CONTAIN ->
+                                    strings.recommendCoverHint
+                                srcShort < 1080 && state.options.resolution == OutputResolution.FHD_1080P ->
+                                    strings.recommendUpscaleHint
+                                !state.splitCompareEnabled -> strings.holdToCompareHint
+                                else -> null
+                            }
+                            if (hintText != null) {
+                                Text(
+                                    text = hintText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accentText,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                                )
+                            }
+                        }
                     }
                 }
+            }
+
+            // Non-blocking Docked Tool Panels (Processing / Output)
+            AnimatedVisibility(
+                visible = state.activeSheet == StudioSheet.PROCESSING,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                ProcessingToolPanel(
+                    options = state.options,
+                    source = state.source,
+                    capabilities = state.capabilities,
+                    customPresets = state.customPresets,
+                    strings = strings,
+                    onUpdateOptions = onUpdateOptions,
+                    onApplyPreset = onApplyPreset,
+                    onApplyCustomPreset = onApplyCustomPreset,
+                    onSaveCustomPreset = onSaveCustomPreset,
+                    onDeleteCustomPreset = onDeleteCustomPreset,
+                    onResetFilters = onResetFilters,
+                    onDismiss = onCloseSheet,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = state.activeSheet == StudioSheet.OUTPUT,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                OutputToolPanel(
+                    options = state.options,
+                    source = state.source,
+                    capabilities = state.capabilities,
+                    plan = state.currentPlan(),
+                    strings = strings,
+                    onUpdateOptions = onUpdateOptions,
+                    onRotateFrame = onRotateFrame,
+                    onExportBundle = onExportBundle,
+                    onSeekPreview = onSeekPreview,
+                    onDismiss = onCloseSheet,
+                )
             }
 
             AnimatedVisibility(
@@ -542,8 +639,7 @@ fun StudioScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (ok) StudioColors.Success else StudioColors.Danger,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .padding(horizontal = 18.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
                 )
             }
 
@@ -554,6 +650,7 @@ fun StudioScreen(
                 onCancel = onCancelExport,
                 onOpen = onOpenOutput,
                 onShare = onShareOutput,
+                onExportFull = onStartFullExportAfterSample,
             )
 
             AnimatedVisibility(visible = state.error != null) {
@@ -575,7 +672,7 @@ fun StudioScreen(
                             color = StudioColors.PureWhite,
                             modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = onDismissError, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = onDismissError, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = strings.close,
@@ -587,15 +684,16 @@ fun StudioScreen(
                 }
             }
 
+            // Bottom Studio Dock
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(barBg)
                     .border(0.5.dp, barBorder, RoundedCornerShape(20.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val (outW, outH) = state.targetDimensions()
                 val currentPlan = state.currentPlan()
@@ -678,7 +776,7 @@ fun StudioScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp),
+                            .height(48.dp),
                     ) {
                         Text(
                             text = if (state.isImporting) strings.preparing else strings.enhanceAndExport,
@@ -691,36 +789,13 @@ fun StudioScreen(
         }
 
         when (state.activeSheet) {
-            StudioSheet.PROCESSING -> ProcessingBottomSheet(
-                options = state.options,
-                source = state.source,
-                capabilities = state.capabilities,
-                customPresets = state.customPresets,
-                strings = strings,
-                onUpdateOptions = onUpdateOptions,
-                onApplyPreset = onApplyPreset,
-                onApplyCustomPreset = onApplyCustomPreset,
-                onSaveCustomPreset = onSaveCustomPreset,
-                onDeleteCustomPreset = onDeleteCustomPreset,
-                onResetFilters = onResetFilters,
-                onDismiss = onCloseSheet,
-            )
-            StudioSheet.OUTPUT -> OutputBottomSheet(
-                options = state.options,
-                source = state.source,
-                capabilities = state.capabilities,
-                plan = state.currentPlan(),
-                strings = strings,
-                onUpdateOptions = onUpdateOptions,
-                onSeekPreview = onSeekPreview,
-                onDismiss = onCloseSheet,
-            )
             StudioSheet.EXPORTS -> RecentExportsBottomSheet(
                 items = state.recentExports,
                 strings = strings,
                 onOpen = onOpenRecent,
                 onShare = onShareRecent,
                 onImport = onImportRecent,
+                onDelete = onDeleteRecent,
                 onDismiss = onCloseSheet,
             )
             StudioSheet.BATCH -> BatchQueueBottomSheet(
@@ -730,10 +805,11 @@ fun StudioScreen(
                 onAddVideos = onPickBatchVideos,
                 onRemoveItem = onRemoveBatchItem,
                 onClearDone = onClearDoneBatch,
+                onRetryFailed = onRetryFailedBatch,
                 onStartBatch = onStartBatchExport,
                 onDismiss = onCloseSheet,
             )
-            StudioSheet.NONE -> {}
+            else -> {}
         }
     }
 }
@@ -776,7 +852,7 @@ private fun MiniChipButton(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         if (icon != null) {
             Icon(
@@ -820,7 +896,7 @@ private fun StudioDockItem(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
     ) {
         Icon(
             imageVector = icon,

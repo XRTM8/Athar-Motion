@@ -5,9 +5,12 @@ import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.xrtm8.upscale.UpscaleApp
 import com.xrtm8.upscale.data.PreferencesStore
+import com.xrtm8.upscale.data.SavedProjectSession
 import com.xrtm8.upscale.engine.AppUpdater
 import com.xrtm8.upscale.engine.ExportForegroundService
 import com.xrtm8.upscale.engine.ExportRepository
@@ -27,16 +30,18 @@ import com.xrtm8.upscale.model.ExportPlan
 import com.xrtm8.upscale.model.ExportPlanCalculator
 import com.xrtm8.upscale.model.ExportState
 import com.xrtm8.upscale.model.LocalizedExportException
+import com.xrtm8.upscale.model.PostFormat
 import com.xrtm8.upscale.model.VideoMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 enum class StudioSheet {
@@ -62,6 +67,9 @@ data class StudioUiState(
     val activeSheet: StudioSheet = StudioSheet.NONE,
     val splitCompareEnabled: Boolean = false,
     val splitPosition: Float = 0.5f,
+    val isHoldComparingOriginal: Boolean = false,
+    val simulateCompression: Boolean = false,
+    val suggestedPreset: EnhancementPreset? = null,
     val showSafeZones: Boolean = false,
     val previewZoom: Float = 1f,
     val showResultPreview: Boolean = false,
@@ -102,13 +110,16 @@ data class StudioUiState(
             source
         }
 
-    fun targetDimensions(): Pair<Int, Int> =
-        ExportPlanCalculator.targetDimensions(
+    fun targetDimensions(): Pair<Int, Int> {
+        val w = source?.let { if (options.rotationDegrees % 180 != 0) it.displayHeight else it.displayWidth } ?: 0
+        val h = source?.let { if (options.rotationDegrees % 180 != 0) it.displayWidth else it.displayHeight } ?: 0
+        return ExportPlanCalculator.targetDimensions(
             format = options.postFormat,
             resolution = options.resolution,
-            sourceWidth = source?.displayWidth ?: 0,
-            sourceHeight = source?.displayHeight ?: 0,
+            sourceWidth = w,
+            sourceHeight = h,
         )
+    }
 
     fun currentPlan(): ExportPlan? {
         val meta = source ?: return null
@@ -119,6 +130,7 @@ data class StudioUiState(
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = PreferencesStore(application)
     val liveShaderParams = AtomicReference(LiveShaderParams())
+    private val updateDownloadCancelled = AtomicBoolean(false)
 
     private val _uiState = MutableStateFlow(
         StudioUiState(
@@ -131,21 +143,50 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     init {
+        ExportRepository.initFromPrefs(application)
+
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
+            val savedSession = prefs.loadProjectSession()
+            val (caps, recents, restoredMeta) = withContext(Dispatchers.IO) {
                 ExportRepository.cleanupStaleCache(application)
                 AppUpdater.cleanupUpdateCache(application)
                 val caps = MediaInspector.inspectDeviceCapabilities(application)
                 val recents = MediaInspector.queryRecentExports(application)
-                caps to recents
-            }.let { (caps, recents) ->
-                _uiState.update { state ->
-                    val normalized = state.options.normalizedForPlatform(caps)
-                    syncShaderParams(normalized, state.splitCompareEnabled, state.splitPosition, state.showResultPreview)
-                    state.copy(capabilities = caps, options = normalized, recentExports = recents)
+                val restored = if (savedSession != null) {
+                    MediaInspector.inspectUri(application, savedSession.uriString.toUri()).getOrNull()
+                } else {
+                    null
                 }
+                Triple(caps, recents, restored)
             }
-            // Quiet, non-intrusive background update check at most once every 6 hours.
+            _uiState.update { state ->
+                val baseOpts = if (state.source == null && restoredMeta != null && savedSession != null) {
+                    state.options.copy(
+                        trimStartMs = savedSession.trimStartMs.coerceIn(0L, (restoredMeta.durationMs - 500L).coerceAtLeast(0L)),
+                        trimEndMs = (savedSession.trimEndMs ?: restoredMeta.durationMs).coerceIn(500L.coerceAtMost(restoredMeta.durationMs), restoredMeta.durationMs),
+                        cropOffsetX = savedSession.cropOffsetX,
+                        cropOffsetY = savedSession.cropOffsetY,
+                        rotationDegrees = savedSession.rotationDegrees,
+                    )
+                } else {
+                    state.options
+                }
+                val normalized = baseOpts.normalizedForPlatform(caps)
+                syncShaderParams(
+                    options = normalized,
+                    splitEnabled = state.splitCompareEnabled,
+                    splitPos = state.splitPosition,
+                    showingExportedResult = state.showResultPreview,
+                    holdOriginal = state.isHoldComparingOriginal,
+                )
+                state.copy(
+                    capabilities = caps,
+                    options = normalized,
+                    recentExports = recents,
+                    source = state.source ?: restoredMeta,
+                )
+            }
+
             delay(1_500L)
             val elapsed = System.currentTimeMillis() - prefs.lastUpdateCheckMs()
             if (elapsed >= 6L * 3600L * 1000L) {
@@ -162,16 +203,36 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 _uiState.update { state ->
                     val autoShowResult = nextExportState is ExportState.Completed &&
-                        state.exportState !is ExportState.Completed
+                        state.exportState !is ExportState.Completed &&
+                        !state.isBatchRunning
                     val showResult = if (autoShowResult) true else if (nextExportState is ExportState.Idle) false else state.showResultPreview
                     val next = state.copy(
                         exportState = nextExportState,
                         showResultPreview = showResult,
                         recentExports = recents,
                     )
-                    syncShaderParams(next.options, next.splitCompareEnabled, next.splitPosition, next.showResultPreview)
+                    syncShaderParams(
+                        options = next.options,
+                        splitEnabled = next.splitCompareEnabled,
+                        splitPos = next.splitPosition,
+                        showingExportedResult = next.showResultPreview,
+                        holdOriginal = next.isHoldComparingOriginal,
+                        simulateCompression = next.simulateCompression,
+                    )
                     next
                 }
+            }
+        }
+
+        viewModelScope.launch {
+            ExportRepository.batchQueue.collect { queue ->
+                _uiState.update { it.copy(batchQueue = queue) }
+            }
+        }
+
+        viewModelScope.launch {
+            ExportRepository.isBatchRunning.collect { running ->
+                _uiState.update { it.copy(isBatchRunning = running) }
             }
         }
     }
@@ -186,10 +247,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun deleteRecentExport(item: RecentExportItem) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) {
+                MediaInspector.deleteRecentExport(app, item.uriString)
+            }
+            if (deleted) {
+                val recents = withContext(Dispatchers.IO) {
+                    MediaInspector.queryRecentExports(app)
+                }
+                _uiState.update { it.copy(recentExports = recents) }
+            }
+        }
+    }
+
     fun toggleLanguage() {
+        val app = getApplication<Application>()
         _uiState.update { state ->
             val nextLang = if (state.language == AppLanguage.AR) AppLanguage.EN else AppLanguage.AR
             prefs.saveLanguage(nextLang)
+            UpscaleApp.syncNotificationChannel(app, nextLang)
             state.copy(language = nextLang)
         }
     }
@@ -258,6 +336,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun startUpdateDownload() {
         val available = _uiState.value.updateStatus as? UpdateStatus.Available ?: return
         val app = getApplication<Application>()
+        updateDownloadCancelled.set(false)
         _uiState.update {
             it.copy(
                 updateStatus = UpdateStatus.Downloading(available.info, 0f),
@@ -266,7 +345,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                AppUpdater.downloadAndVerify(app, available.info) { progress ->
+                AppUpdater.downloadAndVerify(
+                    context = app,
+                    info = available.info,
+                    isCancelled = { updateDownloadCancelled.get() },
+                ) { progress ->
                     _uiState.update { state ->
                         if (state.updateStatus is UpdateStatus.Downloading) {
                             state.copy(updateStatus = UpdateStatus.Downloading(available.info, progress))
@@ -284,11 +367,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        updateStatus = UpdateStatus.Error(error.message ?: "Update verification failed."),
-                        updateBannerVisible = true,
-                    )
+                if (updateDownloadCancelled.get()) {
+                    _uiState.update { it.copy(updateStatus = UpdateStatus.Available(available.info), updateBannerVisible = false) }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            updateStatus = UpdateStatus.Error(error.message ?: "Update verification failed."),
+                            updateBannerVisible = true,
+                        )
+                    }
                 }
             }
         }
@@ -296,7 +383,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun dismissUpdateBanner() {
         val current = _uiState.value.updateStatus
-        if (current is UpdateStatus.Available) {
+        if (current is UpdateStatus.Downloading) {
+            updateDownloadCancelled.set(true)
+        } else if (current is UpdateStatus.Available) {
             prefs.saveDismissedUpdateVersionCode(current.info.versionCode)
         }
         _uiState.update { it.copy(updateBannerVisible = false) }
@@ -305,7 +394,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleSplitCompare() {
         _uiState.update { state ->
             val nextEnabled = !state.splitCompareEnabled
-            syncShaderParams(state.options, nextEnabled, state.splitPosition, state.showResultPreview)
+            syncShaderParams(state.options, nextEnabled, state.splitPosition, state.showResultPreview, state.isHoldComparingOriginal, state.simulateCompression)
             state.copy(splitCompareEnabled = nextEnabled)
         }
     }
@@ -313,9 +402,35 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun updateSplitPosition(fraction: Float) {
         val clamped = fraction.coerceIn(0.05f, 0.95f)
         _uiState.update { state ->
-            syncShaderParams(state.options, state.splitCompareEnabled, clamped, state.showResultPreview)
+            syncShaderParams(state.options, state.splitCompareEnabled, clamped, state.showResultPreview, state.isHoldComparingOriginal, state.simulateCompression)
             state.copy(splitPosition = clamped)
         }
+    }
+
+    fun setHoldCompareOriginal(active: Boolean) {
+        _uiState.update { state ->
+            if (state.isHoldComparingOriginal == active) return@update state
+            syncShaderParams(state.options, state.splitCompareEnabled, state.splitPosition, state.showResultPreview, active, state.simulateCompression)
+            state.copy(isHoldComparingOriginal = active)
+        }
+    }
+
+    fun toggleSimulateCompression() {
+        _uiState.update { state ->
+            val nextSim = !state.simulateCompression
+            syncShaderParams(state.options, state.splitCompareEnabled, state.splitPosition, state.showResultPreview, state.isHoldComparingOriginal, nextSim)
+            state.copy(simulateCompression = nextSim)
+        }
+    }
+
+    fun applySuggestedPreset() {
+        val suggestion = _uiState.value.suggestedPreset ?: return
+        applyPreset(suggestion)
+        _uiState.update { it.copy(suggestedPreset = null) }
+    }
+
+    fun dismissSuggestedPreset() {
+        _uiState.update { it.copy(suggestedPreset = null) }
     }
 
     fun toggleSafeZones() {
@@ -333,6 +448,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(previewZoom = scale.coerceIn(1f, 3f)) }
     }
 
+    fun rotateFrame90() {
+        updateOptions { it.copy(rotationDegrees = (it.rotationDegrees + 90) % 360, cropOffsetX = 0f, cropOffsetY = 0f) }
+    }
+
     fun applyPreset(preset: EnhancementPreset) {
         updateOptions { it.withPreset(preset) }
     }
@@ -345,8 +464,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val name = rawName.trim().take(24)
         if (name.isBlank()) return
         val opts = _uiState.value.options
+        val presetId = UUID.randomUUID().toString()
         val preset = CustomPreset(
-            id = java.util.UUID.randomUUID().toString(),
+            id = presetId,
             name = name,
             deblockStrength = opts.deblockStrength,
             denoiseStrength = opts.denoiseStrength,
@@ -361,7 +481,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { state ->
             val next = (listOf(preset) + state.customPresets).take(12)
             prefs.saveCustomPresets(next)
-            state.copy(customPresets = next)
+            val nextOpts = state.options.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = presetId)
+            prefs.saveOptions(nextOpts)
+            state.copy(customPresets = next, options = nextOpts)
         }
     }
 
@@ -369,7 +491,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { state ->
             val next = state.customPresets.filterNot { it.id == id }
             prefs.saveCustomPresets(next)
-            state.copy(customPresets = next)
+            val nextOpts = if (state.options.activeCustomPresetId == id) {
+                state.options.copy(activeCustomPresetId = null)
+            } else {
+                state.options
+            }
+            state.copy(customPresets = next, options = nextOpts)
         }
     }
 
@@ -379,7 +506,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setShowResultPreview(showResult: Boolean) {
         _uiState.update { state ->
-            syncShaderParams(state.options, state.splitCompareEnabled, state.splitPosition, showResult)
+            syncShaderParams(state.options, state.splitCompareEnabled, state.splitPosition, showResult, state.isHoldComparingOriginal, state.simulateCompression)
             state.copy(showResultPreview = showResult)
         }
     }
@@ -403,137 +530,69 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         val meta = MediaInspector.inspectUri(app, uri).getOrThrow()
                         BatchQueueItem(
-                            id = java.util.UUID.randomUUID().toString(),
+                            id = UUID.randomUUID().toString(),
                             metadata = meta,
                         )
                     }.getOrNull()
                 }
             }
             if (added.isNotEmpty()) {
-                _uiState.update { state ->
-                    val existingUris = state.batchQueue.map { it.metadata.uriString }.toSet()
-                    val unique = added.filterNot { it.metadata.uriString in existingUris }
-                    state.copy(batchQueue = state.batchQueue + unique)
+                ExportRepository.updateBatchQueue(app) { current ->
+                    val existingUris = current.map { it.metadata.uriString }.toSet()
+                    current + added.filterNot { it.metadata.uriString in existingUris }
                 }
             }
         }
     }
 
     fun removeBatchItem(id: String) {
-        _uiState.update { state ->
-            if (state.isBatchRunning) return@update state
-            state.copy(batchQueue = state.batchQueue.filterNot { it.id == id })
-        }
+        if (_uiState.value.isBatchRunning) return
+        val app = getApplication<Application>()
+        ExportRepository.updateBatchQueue(app) { list -> list.filterNot { it.id == id } }
     }
 
     fun clearCompletedBatchItems() {
-        _uiState.update { state ->
-            state.copy(
-                batchQueue = state.batchQueue.filter {
-                    it.status == BatchItemStatus.QUEUED || it.status == BatchItemStatus.RUNNING
-                },
-            )
+        val app = getApplication<Application>()
+        ExportRepository.updateBatchQueue(app) { list ->
+            list.filter { it.status == BatchItemStatus.QUEUED || it.status == BatchItemStatus.RUNNING }
         }
+    }
+
+    fun retryFailedBatchItems() {
+        if (_uiState.value.isBatchRunning) return
+        ExportRepository.retryFailedBatchItems(getApplication())
     }
 
     @androidx.media3.common.util.UnstableApi
     fun startBatchExport() {
         val state = _uiState.value
         if (state.isLocked) return
-        val queued = state.batchQueue.filter { it.status == BatchItemStatus.QUEUED }
-        if (queued.isEmpty()) return
+        if (!ExportRepository.hasQueuedBatchItems()) return
         val app = getApplication<Application>()
+        _uiState.update { it.copy(activeSheet = StudioSheet.NONE, error = null) }
+        ExportForegroundService.startBatch(app, state.options)
+    }
 
-        _uiState.update { it.copy(isBatchRunning = true, activeSheet = StudioSheet.NONE, error = null) }
-
-        viewModelScope.launch {
-            try {
-                for (item in queued) {
-                    val caps = withContext(Dispatchers.IO) {
-                        MediaInspector.inspectDeviceCapabilities(app)
-                    }
-                    val itemOptions = _uiState.value.options.copy(
-                        cropOffsetX = 0f,
-                        cropOffsetY = 0f,
-                        trimStartMs = 0L,
-                        trimEndMs = item.metadata.durationMs,
-                    ).normalizedForPlatform(caps)
-
-                    val planResult = ExportPlanCalculator.buildPlan(item.metadata, itemOptions, caps)
-                    if (planResult.isFailure) {
-                        val errMsg = planResult.exceptionOrNull()?.message
-                        _uiState.update { s ->
-                            s.copy(
-                                batchQueue = s.batchQueue.map {
-                                    if (it.id == item.id) it.copy(status = BatchItemStatus.FAILED, errorMessage = errMsg) else it
-                                },
-                            )
-                        }
-                        continue
-                    }
-
-                    val plan = planResult.getOrThrow()
-                    _uiState.update { s ->
-                        s.copy(
-                            batchQueue = s.batchQueue.map {
-                                if (it.id == item.id) it.copy(status = BatchItemStatus.RUNNING) else it
-                            },
-                        )
-                    }
-                    ExportRepository.setState(ExportState.Preparing)
-                    ExportForegroundService.start(app, item.metadata, itemOptions, plan)
-
-                    val terminal = ExportRepository.state.first { st ->
-                        st is ExportState.Completed || st is ExportState.Cancelled || st is ExportState.Failed
-                    }
-                    when (terminal) {
-                        is ExportState.Completed -> {
-                            _uiState.update { s ->
-                                s.copy(
-                                    batchQueue = s.batchQueue.map {
-                                        if (it.id == item.id) {
-                                            it.copy(
-                                                status = BatchItemStatus.COMPLETED,
-                                                outputUriString = terminal.outputUriString,
-                                                outputSizeBytes = terminal.metadata.sizeBytes,
-                                            )
-                                        } else {
-                                            it
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        ExportState.Cancelled -> {
-                            _uiState.update { s ->
-                                s.copy(
-                                    batchQueue = s.batchQueue.map {
-                                        if (it.id == item.id) it.copy(status = BatchItemStatus.CANCELLED) else it
-                                    },
-                                )
-                            }
-                            break
-                        }
-                        is ExportState.Failed -> {
-                            _uiState.update { s ->
-                                s.copy(
-                                    batchQueue = s.batchQueue.map {
-                                        if (it.id == item.id) {
-                                            it.copy(status = BatchItemStatus.FAILED, errorMessage = terminal.error.toString())
-                                        } else {
-                                            it
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        else -> {}
-                    }
-                }
-            } finally {
-                _uiState.update { it.copy(isBatchRunning = false) }
-            }
+    @androidx.media3.common.util.UnstableApi
+    fun exportSocialBundle() {
+        val state = _uiState.value
+        if (state.isLocked) return
+        val source = state.source ?: return
+        val app = getApplication<Application>()
+        val formats = listOf(PostFormat.REEL, PostFormat.FEED)
+        val bundleItems = formats.map { fmt ->
+            BatchQueueItem(
+                id = UUID.randomUUID().toString(),
+                metadata = source,
+                postFormatOverride = fmt,
+            )
         }
+        ExportRepository.updateBatchQueue(app) { current ->
+            val kept = current.filter { it.status == BatchItemStatus.QUEUED }
+            kept + bundleItems
+        }
+        _uiState.update { it.copy(activeSheet = StudioSheet.NONE, showResultPreview = false, error = null) }
+        ExportForegroundService.startBatch(app, state.options)
     }
 
     fun updateOptions(transform: (ExportOptions) -> ExportOptions) {
@@ -541,7 +600,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             if (state.isLocked) return@update state
             val updated = transform(state.options).normalizedForPlatform(state.capabilities)
             prefs.saveOptions(updated)
-            syncShaderParams(updated, state.splitCompareEnabled, state.splitPosition, state.showResultPreview)
+            state.source?.let { src ->
+                prefs.saveProjectSession(
+                    SavedProjectSession(
+                        uriString = src.uriString,
+                        trimStartMs = updated.trimStartMs,
+                        trimEndMs = updated.trimEndMs,
+                        cropOffsetX = updated.cropOffsetX,
+                        cropOffsetY = updated.cropOffsetY,
+                        rotationDegrees = updated.rotationDegrees,
+                    ),
+                )
+            }
+            syncShaderParams(updated, state.splitCompareEnabled, state.splitPosition, state.showResultPreview, state.isHoldComparingOriginal, state.simulateCompression)
             state.copy(options = updated)
         }
     }
@@ -595,26 +666,47 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     val caps = MediaInspector.inspectDeviceCapabilities(app)
                     val meta = MediaInspector.inspectUri(app, uri).getOrThrow()
-                    caps to meta
+                    val profile = MediaInspector.analyzeVideoProfile(app, meta.uriString, meta.durationMs)
+                    Triple(caps, meta, profile)
                 }
             }
 
-            result.onSuccess { (caps, meta) ->
+            result.onSuccess { (caps, meta, profile) ->
                 ExportRepository.resetIfTerminal()
                 _uiState.update { state ->
                     val nextOptions = state.options.copy(
                         cropOffsetX = 0f,
                         cropOffsetY = 0f,
+                        rotationDegrees = 0,
                         trimStartMs = 0L,
                         trimEndMs = meta.durationMs,
                     ).normalizedForPlatform(caps)
-                    syncShaderParams(nextOptions, state.splitCompareEnabled, state.splitPosition, false)
+                    val suggestion = when {
+                        profile != null && profile.averageLuma < 0.28f && nextOptions.preset != EnhancementPreset.LOW_LIGHT ->
+                            EnhancementPreset.LOW_LIGHT
+                        minOf(meta.displayWidth, meta.displayHeight) < 720 && nextOptions.preset == EnhancementPreset.NATURAL ->
+                            EnhancementPreset.SOCIAL_POP
+                        else -> null
+                    }
+                    prefs.saveProjectSession(
+                        SavedProjectSession(
+                            uriString = meta.uriString,
+                            trimStartMs = 0L,
+                            trimEndMs = meta.durationMs,
+                            cropOffsetX = 0f,
+                            cropOffsetY = 0f,
+                            rotationDegrees = 0,
+                        ),
+                    )
+                    syncShaderParams(nextOptions, state.splitCompareEnabled, state.splitPosition, false, false, state.simulateCompression)
                     state.copy(
                         source = meta,
                         capabilities = caps,
                         options = nextOptions,
+                        suggestedPreset = suggestion,
                         exportState = ExportState.Idle,
                         showResultPreview = false,
+                        isHoldComparingOriginal = false,
                         activeSheet = StudioSheet.NONE,
                         isImporting = false,
                         previewZoom = 1f,
@@ -629,6 +721,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    fun startFullExportAfterSample() {
+        val source = _uiState.value.source ?: return
+        updateOptions { it.copy(trimStartMs = 0L, trimEndMs = source.durationMs) }
+        startExport()
     }
 
     @androidx.media3.common.util.UnstableApi
@@ -669,7 +768,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     @androidx.media3.common.util.UnstableApi
     fun cancelExport() {
-        if (_uiState.value.exportState is ExportState.Preparing) {
+        if (_uiState.value.exportState is ExportState.Preparing && !_uiState.value.isBatchRunning) {
             ExportForegroundService.cancelPendingIfPreparing()
         } else {
             ExportRepository.cancelActiveExport()
@@ -683,7 +782,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun shareVideoUri(uriString: String, name: String) {
         val app = getApplication<Application>()
-        val uri = Uri.parse(uriString)
+        val uri = uriString.toUri()
         val share = Intent(Intent.ACTION_SEND).apply {
             type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -704,7 +803,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun openVideoUri(uriString: String) {
         val app = getApplication<Application>()
         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(uriString), "video/mp4")
+            setDataAndType(uriString.toUri(), "video/mp4")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { app.startActivity(viewIntent) }
@@ -718,6 +817,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         splitEnabled: Boolean,
         splitPos: Float,
         showingExportedResult: Boolean,
+        holdOriginal: Boolean,
+        simulateCompression: Boolean = false,
     ) {
         liveShaderParams.set(
             LiveShaderParams(
@@ -730,8 +831,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 warmth = options.warmthStrength,
                 contrast = options.contrastStrength,
                 shadows = options.shadowsStrength,
-                splitX = if (splitEnabled && !showingExportedResult) splitPos else -1f,
-                showOriginalOnly = showingExportedResult,
+                antiBanding = options.antiBanding,
+                simulateCompression = simulateCompression && !showingExportedResult && !holdOriginal,
+                splitX = if (splitEnabled && !showingExportedResult && !holdOriginal) splitPos else -1f,
+                showOriginalOnly = showingExportedResult || holdOriginal,
             ),
         )
     }

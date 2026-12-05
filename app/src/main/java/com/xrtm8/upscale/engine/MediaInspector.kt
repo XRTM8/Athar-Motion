@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import androidx.media3.common.MimeTypes
 import com.xrtm8.upscale.model.DeviceCapabilities
 import com.xrtm8.upscale.model.VideoMetadata
@@ -25,6 +26,10 @@ data class RecentExportItem(
     val height: Int,
     val durationMs: Long,
     val sizeBytes: Long,
+)
+
+data class VideoVisualProfile(
+    val averageLuma: Float,
 )
 
 object MediaInspector {
@@ -127,12 +132,18 @@ object MediaInspector {
 
     fun inspectDeviceCapabilities(context: Context): DeviceCapabilities {
         val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-        val h264Encoders = codecs.filter { it.isEncoder && MimeTypes.VIDEO_H264 in it.supportedTypes }
-        val hevcEncoders = codecs.filter { it.isEncoder && MimeTypes.VIDEO_H265 in it.supportedTypes }
+        val h264All = codecs.filter { it.isEncoder && MimeTypes.VIDEO_H264 in it.supportedTypes }
+        val h264Hw = h264All.filter { it.isHardwareAccelerated }
+        val h264Encoders = h264Hw.ifEmpty { h264All }
+
+        // Require hardware-accelerated HEVC encoder for practical mobile video export speeds.
+        val hevcEncoders = codecs.filter {
+            it.isEncoder && it.isHardwareAccelerated && MimeTypes.VIDEO_H265 in it.supportedTypes
+        }
 
         val supports1080pH264 = h264Encoders.any { supportsSize(it, MimeTypes.VIDEO_H264, 1080, 1920) }
         val supports1080pHevc = hevcEncoders.any { supportsSize(it, MimeTypes.VIDEO_H265, 1080, 1920) }
-        val supports4kH264 = h264Encoders.any { supportsSize(it, MimeTypes.VIDEO_H264, 2160, 3840) }
+        val supports4kH264 = h264Hw.any { supportsSize(it, MimeTypes.VIDEO_H264, 2160, 3840) }
         val supports4kHevc = hevcEncoders.any { supportsSize(it, MimeTypes.VIDEO_H265, 2160, 3840) }
 
         val thermal = runCatching {
@@ -144,9 +155,8 @@ object MediaInspector {
         }.getOrDefault(Long.MAX_VALUE)
 
         val externalFree = runCatching {
-            val moviesDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-                ?: Environment.getExternalStorageDirectory()
-            StatFs(moviesDir.absolutePath).availableBytes
+            val publicMovies = Environment.getExternalStorageDirectory()
+            StatFs(publicMovies.absolutePath).availableBytes
         }.getOrDefault(Long.MAX_VALUE)
 
         return DeviceCapabilities(
@@ -170,9 +180,7 @@ object MediaInspector {
             videoCaps?.isSizeSupported(height, width) == true
     }.getOrDefault(false)
 
-    fun queryLatestExport(context: Context): RecentExportItem? = queryRecentExports(context, limit = 1).firstOrNull()
-
-    fun queryRecentExports(context: Context, limit: Int = 8): List<RecentExportItem> = runCatching {
+    fun queryRecentExports(context: Context, limit: Int = 12): List<RecentExportItem> = runCatching {
         val results = mutableListOf<RecentExportItem>()
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
@@ -215,25 +223,29 @@ object MediaInspector {
         results
     }.getOrDefault(emptyList())
 
+    fun deleteRecentExport(context: Context, uriString: String): Boolean = runCatching {
+        context.contentResolver.delete(uriString.toUri(), null, null) > 0
+    }.getOrDefault(false)
+
     fun extractTrimThumbnails(
         context: Context,
         uriString: String,
         durationMs: Long,
-        count: Int = 7,
+        count: Int = 9,
     ): List<Bitmap> = runCatching {
         if (durationMs <= 0L || count <= 0) return emptyList()
         val retriever = MediaMetadataRetriever()
         val bitmaps = mutableListOf<Bitmap>()
         try {
-            retriever.setDataSource(context, Uri.parse(uriString))
+            retriever.setDataSource(context, uriString.toUri())
             for (i in 0 until count) {
                 val fraction = if (count == 1) 0.5f else i.toFloat() / (count - 1).toFloat()
                 val timeUs = (durationMs * 1_000L * fraction).toLong().coerceAtLeast(0L)
                 val frame = retriever.getScaledFrameAtTime(
                     timeUs,
                     MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    140,
-                    200,
+                    120,
+                    180,
                 )
                 if (frame != null) {
                     bitmaps += frame
@@ -244,4 +256,47 @@ object MediaInspector {
         }
         bitmaps
     }.getOrDefault(emptyList())
+
+    fun analyzeVideoProfile(
+        context: Context,
+        uriString: String,
+        durationMs: Long,
+    ): VideoVisualProfile? = runCatching {
+        if (durationMs <= 0L) return null
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uriString.toUri())
+            val samplePoints = listOf(0.25f, 0.65f)
+            var totalLuma = 0.0
+            var totalPixels = 0L
+            for (fraction in samplePoints) {
+                val timeUs = (durationMs * 1_000L * fraction).toLong().coerceAtLeast(0L)
+                val bmp = retriever.getScaledFrameAtTime(
+                    timeUs,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    64,
+                    64,
+                ) ?: continue
+                try {
+                    val w = bmp.width
+                    val h = bmp.height
+                    val pixels = IntArray(w * h)
+                    bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                    for (px in pixels) {
+                        val r = ((px shr 16) and 0xFF) / 255.0
+                        val g = ((px shr 8) and 0xFF) / 255.0
+                        val b = (px and 0xFF) / 255.0
+                        totalLuma += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    }
+                    totalPixels += pixels.size
+                } finally {
+                    bmp.recycle()
+                }
+            }
+            if (totalPixels <= 0L) return null
+            VideoVisualProfile(averageLuma = (totalLuma / totalPixels).toFloat().coerceIn(0f, 1f))
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }.getOrNull()
 }

@@ -37,8 +37,7 @@ import com.xrtm8.upscale.ui.theme.StudioColors
 import kotlin.math.roundToInt
 
 /**
- * Precision studio slider modeled after Athar's visual language:
- * numeric pill badge, +/- micro-adjust controls, and tactile haptic feedback.
+ * Precision studio slider with numeric pill badge, +/- micro-adjust controls, and haptic feedback.
  */
 @Composable
 fun StudioSlider(
@@ -109,7 +108,7 @@ fun StudioSlider(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .clickable {
                             val next = (value - step).coerceIn(valueRange.start, valueRange.endInclusive)
@@ -122,7 +121,7 @@ fun StudioSlider(
                         imageVector = Icons.Default.Remove,
                         contentDescription = decreaseDescription?.let { "$it $title" },
                         tint = if (value > valueRange.start + 0.001f) secondaryText else subtleIcon,
-                        modifier = Modifier.size(13.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
 
@@ -136,7 +135,7 @@ fun StudioSlider(
 
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .clickable {
                             val next = (value + step).coerceIn(valueRange.start, valueRange.endInclusive)
@@ -149,7 +148,7 @@ fun StudioSlider(
                         imageVector = Icons.Default.Add,
                         contentDescription = increaseDescription?.let { "$it $title" },
                         tint = if (value < valueRange.endInclusive - 0.001f) secondaryText else subtleIcon,
-                        modifier = Modifier.size(13.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
