@@ -39,18 +39,23 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -117,6 +122,9 @@ fun UpscaleHomeScreen(
     onImportRecent: (RecentExportItem) -> Unit,
     onDeleteRecent: (RecentExportItem) -> Unit,
     onOpenSavedProject: (SavedProjectEntry) -> Unit = {},
+    onRenameSavedProject: (String, String) -> Unit = { _, _ -> },
+    onDuplicateSavedProject: (String) -> Unit = {},
+    onDeleteSavedProject: (String) -> Unit = {},
     onDismissError: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -135,6 +143,11 @@ fun UpscaleHomeScreen(
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
+
+    var showProjectsManager by remember { mutableStateOf(false) }
+    var projectSearchQuery by remember { mutableStateOf("") }
+    var renamingProject by remember { mutableStateOf<SavedProjectEntry?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
 
     val recentRows = remember(state.recentExports) { state.recentExports.chunked(2) }
 
@@ -543,10 +556,18 @@ fun UpscaleHomeScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = if (strings.isArabic) "${state.savedProjects.size} مشروع" else "${state.savedProjects.size}",
+                                text = if (strings.isArabic) "${state.savedProjects.size} مشروع · إدارة الكل" else "${state.savedProjects.size} · Manage All",
                                 color = palette.accentInk,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.accentSoft)
+                                    .clickable {
+                                        projectSearchQuery = ""
+                                        showProjectsManager = true
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                         val projectRows = state.savedProjects.take(4).chunked(2)
@@ -706,6 +727,134 @@ fun UpscaleHomeScreen(
                     }
                 }
             }
+        }
+
+        if (showProjectsManager) {
+            val filtered = remember(state.savedProjects, projectSearchQuery) {
+                val q = projectSearchQuery.trim()
+                if (q.isEmpty()) state.savedProjects
+                else state.savedProjects.filter { it.title.contains(q, ignoreCase = true) }
+            }
+            AlertDialog(
+                onDismissRequest = { showProjectsManager = false },
+                title = {
+                    Text(
+                        text = if (strings.isArabic) "إدارة المشاريع" else "Projects Manager",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = projectSearchQuery,
+                            onValueChange = { projectSearchQuery = it },
+                            singleLine = true,
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            placeholder = { Text(if (strings.isArabic) "بحث في المشاريع..." else "Search projects...", fontSize = 12.sp) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.height(300.dp),
+                        ) {
+                            items(filtered, key = { it.id }) { proj ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.elevated)
+                                        .border(0.5.dp, palette.border, RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            showProjectsManager = false
+                                            onOpenSavedProject(proj)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = proj.title,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${proj.postFormat.name} · ${strings.presetLabel(proj.preset)}" +
+                                                if (proj.textLayerCount > 0) " · T×${proj.textLayerCount}" else "",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            renamingProject = proj
+                                            renameDraft = proj.title
+                                        },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Rename", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                    }
+                                    IconButton(
+                                        onClick = { onDuplicateSavedProject(proj.id) },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteSavedProject(proj.id) },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = palette.danger, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showProjectsManager = false }) {
+                        Text(strings.close)
+                    }
+                },
+            )
+        }
+
+        renamingProject?.let { target ->
+            AlertDialog(
+                onDismissRequest = { renamingProject = null },
+                title = {
+                    Text(if (strings.isArabic) "إعادة تسمية المشروع" else "Rename Project", style = MaterialTheme.typography.titleMedium)
+                },
+                text = {
+                    OutlinedTextField(
+                        value = renameDraft,
+                        onValueChange = { renameDraft = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onRenameSavedProject(target.id, renameDraft)
+                            renamingProject = null
+                        },
+                    ) {
+                        Text(strings.save)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { renamingProject = null }) {
+                        Text(strings.cancel)
+                    }
+                },
+            )
         }
     }
 }

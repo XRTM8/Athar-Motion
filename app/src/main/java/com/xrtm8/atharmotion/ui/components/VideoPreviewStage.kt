@@ -157,6 +157,7 @@ fun VideoPreviewStage(
     selectedTextLayerId: String? = null,
     onSelectTextLayer: (String?) -> Unit = {},
     onMoveTextLayer: (String, Float, Float) -> Unit = { _, _, _ -> },
+    onDoubleTapTextLayer: (String) -> Unit = {},
     onTapStage: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -400,6 +401,7 @@ fun VideoPreviewStage(
     LaunchedEffect(
         previewUri, cropRect, options.rotationDegrees, options.flipHorizontal, targetW, targetH,
         previewTargetFps, options.atharOverlayPath, options.atharOverlayEnabled, options.kenBurnsMode,
+        options.atmosphereMask, options.atmosphereMaskOpacity, options.proceduralPattern, options.proceduralPatternAlpha,
         metadata?.durationMs, showResultPreview,
     ) {
         if (previewUri == null) {
@@ -409,6 +411,8 @@ fun VideoPreviewStage(
         val overlayPath = if (!showResultPreview && options.atharOverlayEnabled) options.atharOverlayPath else null
         val flipH = if (showResultPreview) false else options.flipHorizontal
         val kbMode = if (showResultPreview) com.xrtm8.atharmotion.model.KenBurnsMode.NONE else options.kenBurnsMode
+        val atmMask = if (showResultPreview) com.xrtm8.atharmotion.model.AtmosphereMask.NONE else options.atmosphereMask
+        val procPattern = if (showResultPreview) com.xrtm8.atharmotion.model.ProceduralPattern.NONE else options.proceduralPattern
         val effDur = (options.trimEndMs ?: metadata?.durationMs ?: 5_000L) - options.trimStartMs
         val effectsKey = listOf(
             cropRect,
@@ -419,12 +423,17 @@ fun VideoPreviewStage(
             previewTargetFps,
             overlayPath,
             kbMode,
+            atmMask,
+            options.atmosphereMaskOpacity,
+            procPattern,
+            options.proceduralPatternAlpha,
             effDur,
         )
         if (effectsKey != lastEffectsKey) {
             lastEffectsKey = effectsKey
             val effects = withContext(Dispatchers.IO) {
                 VideoEffectsFactory.buildPreviewEffects(
+                    context = context,
                     paramsRef = shaderParamsRef,
                     cropRect = cropRect,
                     rotationDegrees = if (showResultPreview) 0 else options.rotationDegrees,
@@ -435,6 +444,10 @@ fun VideoPreviewStage(
                     atharOverlayPath = overlayPath,
                     kenBurnsMode = kbMode,
                     durationMs = effDur.coerceAtLeast(1_000L),
+                    atmosphereMask = atmMask,
+                    atmosphereMaskOpacity = options.atmosphereMaskOpacity,
+                    proceduralPattern = procPattern,
+                    proceduralPatternAlpha = options.proceduralPatternAlpha,
                 )
             }
             exoPlayer.setVideoEffects(effects)
@@ -709,6 +722,7 @@ fun VideoPreviewStage(
                                 isInteractive = !isLocked,
                                 onSelectLayer = { id -> onSelectTextLayer(id) },
                                 onMoveLayer = onMoveTextLayer,
+                                onDoubleTapLayer = onDoubleTapTextLayer,
                             )
                         }
 

@@ -42,6 +42,9 @@ data class LiveShaderParams(
     val glitch: Float = 0f,
     val flutedGlass: Float = 0f,
     val splitTone: Float = 0f,
+    val shadowWarmth: Float = 0f,
+    val midtoneTint: Float = 0f,
+    val highlightWarmth: Float = 0f,
     val gradientScrim: Float = 0f,
     val cinemaMaskMode: Int = 0,
     val monochrome: Boolean = false,
@@ -341,6 +344,9 @@ private class DetailAndToneShaderProgram(
             glProgram.setFloatUniform("uGlitch", if (params.showOriginalOnly) 0f else params.glitch)
             glProgram.setFloatUniform("uFlutedGlass", if (params.showOriginalOnly) 0f else params.flutedGlass)
             glProgram.setFloatUniform("uSplitTone", if (params.showOriginalOnly) 0f else params.splitTone)
+            glProgram.setFloatUniform("uShadowWarmth", if (params.showOriginalOnly) 0f else params.shadowWarmth)
+            glProgram.setFloatUniform("uMidtoneTint", if (params.showOriginalOnly) 0f else params.midtoneTint)
+            glProgram.setFloatUniform("uHighlightWarmth", if (params.showOriginalOnly) 0f else params.highlightWarmth)
             glProgram.setFloatUniform("uGradientScrim", if (params.showOriginalOnly) 0f else params.gradientScrim)
             glProgram.setFloatUniform("uCinemaMask", if (params.showOriginalOnly) 0f else params.cinemaMaskMode.toFloat())
             glProgram.setFloatUniform("uMonochrome", if (!params.showOriginalOnly && params.monochrome) 1f else 0f)
@@ -527,6 +533,9 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
     uniform float uGlitch;
     uniform float uFlutedGlass;
     uniform float uSplitTone;
+    uniform float uShadowWarmth;
+    uniform float uMidtoneTint;
+    uniform float uHighlightWarmth;
     uniform float uGradientScrim;
     uniform float uCinemaMask;
     uniform float uMonochrome;
@@ -675,6 +684,16 @@ private const val DETAIL_TONE_FRAGMENT_SHADER = """
             float highAmt = lSplit * lSplit;
             finalRgb += (coolShadows * shadowAmt + warmHighlights * highAmt) * uSplitTone;
         }
+        if (abs(uShadowWarmth) > 0.001 || abs(uMidtoneTint) > 0.001 || abs(uHighlightWarmth) > 0.001) {
+            float l3 = clamp(luma(finalRgb), 0.0, 1.0);
+            float wShad = (1.0 - l3) * (1.0 - l3);
+            float wHigh = l3 * l3;
+            float wMid = max(0.0, 1.0 - abs(l3 - 0.5) * 2.0);
+            vec3 shadShift = vec3(0.08, 0.02, -0.09) * uShadowWarmth * wShad;
+            vec3 midShift = vec3(0.05, -0.06, 0.05) * uMidtoneTint * wMid;
+            vec3 highShift = vec3(0.08, 0.03, -0.08) * uHighlightWarmth * wHigh;
+            finalRgb = clamp(finalRgb + shadShift + midShift + highShift, 0.0, 1.0);
+        }
         if (uVignette > 0.001) {
             vec2 vigUv = vTexSamplingCoord - 0.5;
             float dist = dot(vigUv, vigUv) * 2.2;
@@ -773,6 +792,9 @@ object VideoEffectsFactory {
             glitch = options.glitchStrength,
             flutedGlass = options.flutedGlassStrength,
             splitTone = options.splitToneWarmth,
+            shadowWarmth = options.shadowWarmth,
+            midtoneTint = options.midtoneTint,
+            highlightWarmth = options.highlightWarmth,
             gradientScrim = options.gradientScrimStrength,
             cinemaMaskMode = options.cinemaMaskMode.ordinal,
             monochrome = options.preset == com.xrtm8.atharmotion.model.EnhancementPreset.BW_NOIR,
@@ -809,8 +831,20 @@ object VideoEffectsFactory {
             effects += buildKenBurnsTransformation(plan.kenBurnsMode, plan.effectiveDurationMs)
         }
 
-        // Optional transparent .athar design overlay and/or VideoTextLayer overlay composited at target resolution.
+        // Optional transparent .athar design overlay, atmosphere mask, and/or VideoTextLayer overlay.
         val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
+        loadAtmosphereMaskBitmap(context, plan.atmosphereMask)?.let { maskBmp ->
+            val settings = androidx.media3.effect.StaticOverlaySettings.Builder()
+                .setAlphaScale(plan.atmosphereMaskOpacity.coerceIn(0.1f, 1.0f))
+                .build()
+            overlays += BitmapOverlay.createStaticBitmapOverlay(maskBmp, settings)
+        }
+        renderPatternBitmap(plan.targetWidth, plan.targetHeight, plan.proceduralPattern)?.let { patBmp ->
+            val settings = androidx.media3.effect.StaticOverlaySettings.Builder()
+                .setAlphaScale(plan.proceduralPatternAlpha.coerceIn(0.05f, 1.0f))
+                .build()
+            overlays += BitmapOverlay.createStaticBitmapOverlay(patBmp, settings)
+        }
         AtharProjectBridge.loadOverlayBitmap(plan.atharOverlayPath)?.let { overlayBmp ->
             overlays += BitmapOverlay.createStaticBitmapOverlay(overlayBmp)
         }
@@ -858,7 +892,109 @@ object VideoEffectsFactory {
         }
     }
 
+    private val maskCache = android.util.LruCache<String, android.graphics.Bitmap>(4)
+
+    private fun loadAtmosphereMaskBitmap(
+        context: Context,
+        mask: com.xrtm8.atharmotion.model.AtmosphereMask,
+    ): android.graphics.Bitmap? {
+        val name = mask.assetName ?: return null
+        maskCache.get(name)?.takeIf { !it.isRecycled }?.let { return it }
+        return runCatching {
+            context.assets.open("masks/$name").use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream)?.also { bmp ->
+                    maskCache.put(name, bmp)
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun renderPatternBitmap(
+        targetWidth: Int,
+        targetHeight: Int,
+        pattern: com.xrtm8.atharmotion.model.ProceduralPattern,
+    ): android.graphics.Bitmap? {
+        if (pattern == com.xrtm8.atharmotion.model.ProceduralPattern.NONE) return null
+        val w = targetWidth.coerceAtLeast(360).coerceAtMost(1080)
+        val h = ((w.toFloat() / targetWidth.coerceAtLeast(1)) * targetHeight.coerceAtLeast(1))
+            .roundToInt()
+            .coerceIn(360, 1920)
+        val key = "${pattern.name}_${w}x$h"
+        maskCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
+
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = (minOf(w, h) * 0.0025f).coerceAtLeast(1.5f)
+        }
+        when (pattern) {
+            com.xrtm8.atharmotion.model.ProceduralPattern.GRID -> {
+                val step = (minOf(w, h) / 8f).coerceAtLeast(36f)
+                var x = step
+                while (x < w) {
+                    canvas.drawLine(x, 0f, x, h.toFloat(), paint)
+                    x += step
+                }
+                var y = step
+                while (y < h) {
+                    canvas.drawLine(0f, y, w.toFloat(), y, paint)
+                    y += step
+                }
+            }
+            com.xrtm8.atharmotion.model.ProceduralPattern.DOTS -> {
+                paint.style = android.graphics.Paint.Style.FILL
+                val step = (minOf(w, h) / 14f).coerceAtLeast(24f)
+                val radius = (minOf(w, h) * 0.0032f).coerceAtLeast(2f)
+                var y = step * 0.5f
+                while (y < h) {
+                    var x = step * 0.5f
+                    while (x < w) {
+                        canvas.drawCircle(x, y, radius, paint)
+                        x += step
+                    }
+                    y += step
+                }
+            }
+            com.xrtm8.atharmotion.model.ProceduralPattern.FRAME_BORDER -> {
+                val inset1 = minOf(w, h) * 0.042f
+                val inset2 = minOf(w, h) * 0.058f
+                canvas.drawRect(inset1, inset1, w - inset1, h - inset1, paint)
+                paint.strokeWidth = paint.strokeWidth * 0.65f
+                canvas.drawRect(inset2, inset2, w - inset2, h - inset2, paint)
+            }
+            com.xrtm8.atharmotion.model.ProceduralPattern.ISLAMIC_STAR -> {
+                val cell = (minOf(w, h) / 4f).coerceAtLeast(96f)
+                val rOuter = cell * 0.36f
+                val rInner = cell * 0.16f
+                var cy = cell * 0.5f
+                while (cy < h + cell * 0.5f) {
+                    var cx = cell * 0.5f
+                    while (cx < w + cell * 0.5f) {
+                        val path = android.graphics.Path()
+                        for (i in 0 until 16) {
+                            val angle = i * (Math.PI / 8.0)
+                            val r = if (i % 2 == 0) rOuter else rInner
+                            val px = cx + (r * kotlin.math.cos(angle)).toFloat()
+                            val py = cy + (r * kotlin.math.sin(angle)).toFloat()
+                            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                        }
+                        path.close()
+                        canvas.drawPath(path, paint)
+                        cx += cell
+                    }
+                    cy += cell
+                }
+            }
+            com.xrtm8.atharmotion.model.ProceduralPattern.NONE -> Unit
+        }
+        maskCache.put(key, bmp)
+        return bmp
+    }
+
     fun buildPreviewEffects(
+        context: Context,
         paramsRef: AtomicReference<LiveShaderParams>,
         cropRect: NormalizedCropRect?,
         rotationDegrees: Int,
@@ -869,6 +1005,10 @@ object VideoEffectsFactory {
         atharOverlayPath: String? = null,
         kenBurnsMode: com.xrtm8.atharmotion.model.KenBurnsMode = com.xrtm8.atharmotion.model.KenBurnsMode.NONE,
         durationMs: Long = 5_000L,
+        atmosphereMask: com.xrtm8.atharmotion.model.AtmosphereMask = com.xrtm8.atharmotion.model.AtmosphereMask.NONE,
+        atmosphereMaskOpacity: Float = 0.70f,
+        proceduralPattern: com.xrtm8.atharmotion.model.ProceduralPattern = com.xrtm8.atharmotion.model.ProceduralPattern.NONE,
+        proceduralPatternAlpha: Float = 0.25f,
     ): List<Effect> {
         val effects = mutableListOf<Effect>()
         if (rotationDegrees != 0 || flipHorizontal) {
@@ -895,8 +1035,24 @@ object VideoEffectsFactory {
             isLivePreview = true,
         )
         effects += UpscaleGlEffect(paramsProvider = { paramsRef.get() }, isLivePreview = true)
+        val previewOverlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
+        loadAtmosphereMaskBitmap(context, atmosphereMask)?.let { maskBmp ->
+            val settings = androidx.media3.effect.StaticOverlaySettings.Builder()
+                .setAlphaScale(atmosphereMaskOpacity.coerceIn(0.1f, 1.0f))
+                .build()
+            previewOverlays += BitmapOverlay.createStaticBitmapOverlay(maskBmp, settings)
+        }
+        renderPatternBitmap(previewMaxW, previewMaxH, proceduralPattern)?.let { patBmp ->
+            val settings = androidx.media3.effect.StaticOverlaySettings.Builder()
+                .setAlphaScale(proceduralPatternAlpha.coerceIn(0.05f, 1.0f))
+                .build()
+            previewOverlays += BitmapOverlay.createStaticBitmapOverlay(patBmp, settings)
+        }
         AtharProjectBridge.loadOverlayBitmap(atharOverlayPath)?.let { overlayBmp ->
-            effects += OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBmp)))
+            previewOverlays += BitmapOverlay.createStaticBitmapOverlay(overlayBmp)
+        }
+        if (previewOverlays.isNotEmpty()) {
+            effects += OverlayEffect(previewOverlays)
         }
         if (kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
             effects += buildKenBurnsTransformation(kenBurnsMode, durationMs)

@@ -26,9 +26,33 @@ object VideoFontManager {
         StudioFontItem("tajawal_bold", "Tajawal Bold", "تجول عريض"),
         StudioFontItem("tajawal_medium", "Tajawal Medium", "تجول متوسط"),
         StudioFontItem("tajawal_regular", "Tajawal Regular", "تجول عادي"),
-        StudioFontItem("sans_bold", "System Bold", "خط حديث"),
-        StudioFontItem("serif_bold", "Editorial Serif", "نسخ كلاسيكي"),
-        StudioFontItem("mono_bold", "Monospace", "أحادي العرض"),
+        StudioFontItem("asset:fonts/amiri.ttf", "Amiri", "أميري نسخ"),
+        StudioFontItem("asset:fonts/amiri_quran.ttf", "Amiri Quran", "أميري قرآني"),
+        StudioFontItem("asset:fonts/aref_ruqaa.ttf", "Aref Ruqaa", "عارف رقعة"),
+        StudioFontItem("asset:fonts/scheherazade_new.ttf", "Scheherazade", "شهرزاد"),
+        StudioFontItem("asset:fonts/cairo.ttf", "Cairo", "القاهرة"),
+        StudioFontItem("asset:fonts/reem_kufi.ttf", "Reem Kufi", "ريم كوفي"),
+        StudioFontItem("asset:fonts/alexandria.ttf", "Alexandria", "الإسكندرية"),
+        StudioFontItem("asset:fonts/almarai.ttf", "Almarai", "المرعى"),
+        StudioFontItem("asset:fonts/el_messiri.ttf", "El Messiri", "المسيري"),
+        StudioFontItem("asset:fonts/rakkas.ttf", "Rakkas", "رقاص"),
+        StudioFontItem("asset:fonts/marhey.ttf", "Marhey", "مرحي"),
+        StudioFontItem("asset:fonts/ibm_plex_sans_arabic_bold.ttf", "IBM Plex Arabic", "آي بي إم"),
+        StudioFontItem("asset:fonts/thmanyah_sans_bold.otf", "Thmanyah Sans", "ثمانية سانس"),
+        StudioFontItem("asset:fonts/thmanyah_serif_bold.otf", "Thmanyah Serif", "ثمانية سيريف"),
+        StudioFontItem("asset:fonts/alkalami.ttf", "Alkalami", "القلمي"),
+        StudioFontItem("asset:fonts/beiruti.ttf", "Beiruti", "بيروتي"),
+        StudioFontItem("asset:fonts/harmattan_bold.ttf", "Harmattan", "هرمتان"),
+        StudioFontItem("asset:fonts/katibeh.ttf", "Katibeh", "كتيبة"),
+        StudioFontItem("asset:fonts/kufam.ttf", "Kufam", "كوفام"),
+        StudioFontItem("asset:fonts/lalezar.ttf", "Lalezar", "لاله زار"),
+        StudioFontItem("asset:fonts/lateef_bold.ttf", "Lateef", "لطيف"),
+        StudioFontItem("asset:fonts/noto_kufi_arabic.ttf", "Noto Kufi", "نوتو كوفي"),
+        StudioFontItem("asset:fonts/qahiri.ttf", "Qahiri", "قاهري"),
+        StudioFontItem("asset:fonts/ruwudu.ttf", "Ruwudu", "روودو"),
+        StudioFontItem("asset:fonts/vazirmatn.ttf", "Vazirmatn", "وزير متن"),
+        StudioFontItem("asset:fonts/vibes.ttf", "Vibes", "فايبز"),
+        StudioFontItem("asset:fonts/zain_bold.ttf", "Zain", "زين"),
     )
 
     fun listAvailableFonts(context: Context): List<StudioFontItem> {
@@ -135,6 +159,13 @@ object VideoFontManager {
             fontKey == "sans_bold" -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             fontKey == "serif_bold" -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
             fontKey == "mono_bold" -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            fontKey.startsWith("asset:") -> {
+                val assetPath = fontKey.removePrefix("asset:")
+                runCatching { Typeface.createFromAsset(context.assets, assetPath) }.getOrNull() ?: run {
+                    shouldCache = false
+                    Typeface.DEFAULT_BOLD
+                }
+            }
             fontKey.startsWith("custom:") -> {
                 val fontsDir = File(context.filesDir, "fonts")
                 val file = File(fontsDir, fontKey.removePrefix("custom:"))

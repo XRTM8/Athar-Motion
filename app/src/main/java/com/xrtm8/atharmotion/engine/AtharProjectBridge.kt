@@ -8,6 +8,7 @@ import android.util.LruCache
 import com.xrtm8.atharmotion.model.EnhancementPreset
 import com.xrtm8.atharmotion.model.ExportOptions
 import com.xrtm8.atharmotion.model.PostFormat
+import com.xrtm8.atharmotion.model.ProceduralPattern
 import com.xrtm8.atharmotion.model.VideoTextLayer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,6 +34,11 @@ data class ImportedAtharProject(
     val glitch: Float = 0f,
     val gradientScrim: Float = 0f,
     val splitTone: Float = 0f,
+    val shadowWarmth: Float = 0f,
+    val midtoneTint: Float = 0f,
+    val highlightWarmth: Float = 0f,
+    val proceduralPattern: ProceduralPattern = ProceduralPattern.NONE,
+    val proceduralPatternAlpha: Float = 0.25f,
     val textLayers: List<VideoTextLayer> = emptyList(),
     val overlayPngPath: String?,
     val thumbnailPngPath: String?,
@@ -138,7 +144,8 @@ object AtharProjectBridge {
         importedFontKeys: Map<String, String> = emptyMap(),
     ): ImportedAtharProject {
         val title = json.optString("title", "").ifBlank { "Athar Project" }
-        val aspectName = json.optString("aspect_ratio", "")
+        val canvas = json.optJSONObject("canvas") ?: json
+        val aspectName = canvas.optString("aspect_ratio", "")
         val postFormat = when (aspectName) {
             "STORY_9_16" -> PostFormat.REEL
             "PORTRAIT_4_5" -> PostFormat.FEED
@@ -146,8 +153,8 @@ object AtharProjectBridge {
             else -> null
         }
 
-        val filmPreset = json.optString("film_preset", "")
-        val isGrayscale = json.optBoolean("background_grayscale", false)
+        val filmPreset = canvas.optString("film_preset", "")
+        val isGrayscale = canvas.optBoolean("background_grayscale", false)
         val mappedPreset = when {
             isGrayscale || filmPreset.contains("NOIR", ignoreCase = true) || filmPreset.contains("BW", ignoreCase = true) ->
                 EnhancementPreset.BW_NOIR
@@ -161,23 +168,44 @@ object AtharProjectBridge {
             else -> null
         }
 
-        val atharContrast = json.optDouble("background_contrast", 1.0).toFloat()
-        val atharSat = json.optDouble("background_saturation", 1.0).toFloat()
-        val atharShadows = json.optDouble("background_shadows", 0.0).toFloat().coerceIn(-1f, 1f)
-        val atharTemp = json.optDouble("background_temperature", 0.0).toFloat().coerceIn(-1f, 1f)
+        val atharContrast = canvas.optDouble("background_contrast", 1.0).toFloat()
+        val atharSat = canvas.optDouble("background_saturation", 1.0).toFloat()
+        val atharShadows = canvas.optDouble("background_shadows", 0.0).toFloat().coerceIn(-1f, 1f)
+        val atharTemp = canvas.optDouble("background_temperature", 0.0).toFloat().coerceIn(-1f, 1f)
 
-        val filmGrain = json.optDouble("film_grain", 0.0).toFloat().coerceIn(0f, 1f)
-        val opticalGlow = json.optDouble("glow_intensity", 0.0).toFloat().coerceIn(0f, 1f)
-        val vignette = json.optDouble("background_vignette", 0.0).toFloat().coerceIn(0f, 1f)
-        val flutedGlass = json.optDouble("fluted_glass_intensity", 0.0).toFloat().coerceIn(0f, 1f)
-        val glitch = json.optDouble("glitch_rgb_split", 0.0).toFloat().coerceIn(0f, 1f)
-        val scrimEnabled = json.optBoolean("scrim_enabled", false)
-        val scrimOpacity = if (scrimEnabled) json.optDouble("scrim_opacity", 0.65).toFloat().coerceIn(0f, 1f) else 0f
-        val shSat = json.optDouble("tc_sh_sat", 0.0).toFloat()
-        val hiSat = json.optDouble("tc_hi_sat", 0.0).toFloat()
+        val filmGrain = canvas.optDouble("film_grain", 0.0).toFloat().coerceIn(0f, 1f)
+        val opticalGlow = canvas.optDouble("glow_intensity", 0.0).toFloat().coerceIn(0f, 1f)
+        val vignette = canvas.optDouble("background_vignette", 0.0).toFloat().coerceIn(0f, 1f)
+        val flutedGlass = canvas.optDouble("fluted_glass_intensity", 0.0).toFloat().coerceIn(0f, 1f)
+        val glitch = canvas.optDouble("glitch_rgb_split", 0.0).toFloat().coerceIn(0f, 1f)
+        val scrimEnabled = canvas.optBoolean("scrim_enabled", false)
+        val scrimOpacity = if (scrimEnabled) canvas.optDouble("scrim_opacity", 0.65).toFloat().coerceIn(0f, 1f) else 0f
+        val shSat = canvas.optDouble("tc_sh_sat", 0.0).toFloat()
+        val hiSat = canvas.optDouble("tc_hi_sat", 0.0).toFloat()
         val splitTone = ((hiSat - shSat) * 1.4f).coerceIn(-1f, 1f)
 
-        val parsedLayers = parseAtharLayers(json, importedFontKeys)
+        val gradingEnabled = canvas.optBoolean("color_grading_enabled", false)
+        val shadowWarmth = if (gradingEnabled) {
+            ((canvas.optDouble("lift_red", 0.0) - canvas.optDouble("lift_blue", 0.0)) * 2.0).toFloat().coerceIn(-1f, 1f)
+        } else 0f
+        val midtoneTint = if (gradingEnabled) {
+            (-canvas.optDouble("gamma_green", 0.0) * 3.0).toFloat().coerceIn(-1f, 1f)
+        } else 0f
+        val highlightWarmth = if (gradingEnabled) {
+            ((canvas.optDouble("gain_red", 0.0) - canvas.optDouble("gain_blue", 0.0)) * 2.0).toFloat().coerceIn(-1f, 1f)
+        } else 0f
+
+        val patternType = canvas.optString("pattern_type", "NONE")
+        val proceduralPattern = when {
+            patternType.equals("GRID", ignoreCase = true) -> ProceduralPattern.GRID
+            patternType.contains("DOT", ignoreCase = true) || patternType.contains("HALFTONE", ignoreCase = true) -> ProceduralPattern.DOTS
+            patternType.contains("FRAME", ignoreCase = true) || patternType.contains("BORDER", ignoreCase = true) -> ProceduralPattern.FRAME_BORDER
+            patternType.contains("ISLAMIC", ignoreCase = true) || patternType.contains("STAR", ignoreCase = true) || patternType.contains("GEOMETRIC", ignoreCase = true) -> ProceduralPattern.ISLAMIC_STAR
+            else -> ProceduralPattern.NONE
+        }
+        val proceduralPatternAlpha = canvas.optDouble("pattern_opacity", 0.25).toFloat().coerceIn(0.05f, 1f)
+
+        val parsedLayers = parseAtharLayers(canvas, importedFontKeys)
 
         return ImportedAtharProject(
             title = title,
@@ -194,6 +222,11 @@ object AtharProjectBridge {
             glitch = glitch,
             gradientScrim = scrimOpacity,
             splitTone = splitTone,
+            shadowWarmth = shadowWarmth,
+            midtoneTint = midtoneTint,
+            highlightWarmth = highlightWarmth,
+            proceduralPattern = proceduralPattern,
+            proceduralPatternAlpha = proceduralPatternAlpha,
             textLayers = parsedLayers,
             overlayPngPath = overlayPath,
             thumbnailPngPath = thumbPath,
@@ -229,6 +262,41 @@ object AtharProjectBridge {
             val strokeColor = obj.optLong("stroke_color", 0xCC000000L).toInt()
             val strokeWidth = obj.optDouble("stroke_width", 2.5).toFloat().coerceIn(0f, 16f)
             val shadowRadius = obj.optDouble("shadow_radius", 4.0).toFloat()
+            val kashidaModeName = obj.optString("kashida_mode", "")
+            val kashidaMode = com.xrtm8.atharmotion.model.KashidaMode.entries.firstOrNull { it.name == kashidaModeName }
+                ?: com.xrtm8.atharmotion.model.KashidaMode.SMART
+            val spansArr = obj.optJSONArray("word_spans") ?: obj.optJSONArray("text_spans")
+            val parsedSpans = buildList {
+                if (spansArr != null) {
+                    for (j in 0 until spansArr.length()) {
+                        val sObj = spansArr.optJSONObject(j) ?: continue
+                        val wi = if (sObj.has("wordIndex")) sObj.optInt("wordIndex", -1) else sObj.optInt("word_index", -1)
+                        if (wi < 0) continue
+                        val cVal = when {
+                            sObj.has("colorArgb") -> sObj.optInt("colorArgb", 0xFFD4AF37.toInt())
+                            sObj.has("color") -> sObj.optLong("color", 0xFFD4AF37L).toInt()
+                            else -> 0xFFD4AF37.toInt()
+                        }
+                        add(
+                            com.xrtm8.atharmotion.model.TextWordSpan(
+                                wordIndex = wi,
+                                colorArgb = cVal,
+                                scaleFactor = sObj.optDouble("scale", 1.0).toFloat().coerceIn(0.6f, 2.0f),
+                            ),
+                        )
+                    }
+                }
+            }
+            val glassBackdrop = if (obj.optBoolean("enable_glass_backdrop", false)) {
+                obj.optDouble("glass_backdrop_opacity", 0.65).toFloat().coerceIn(0f, 0.85f)
+            } else {
+                obj.optDouble("backdrop_alpha", 0.0).toFloat().coerceIn(0f, 0.85f)
+            }
+            val curveRaw = if (obj.has("curve_amount")) {
+                obj.optDouble("curve_amount", 0.0).toFloat()
+            } else if (obj.optBoolean("is_curved", false)) {
+                (obj.optDouble("curve_angle", 0.0).toFloat() / 180f).coerceIn(-1f, 1f)
+            } else 0f
 
             result += VideoTextLayer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
@@ -239,7 +307,14 @@ object AtharProjectBridge {
                 strokeColorArgb = strokeColor,
                 strokeWidthPx = strokeWidth,
                 hasShadow = shadowRadius > 0.1f,
+                backdropAlpha = glassBackdrop,
+                backdropColorArgb = obj.optLong("glass_backdrop_color", 0xFF141418L).toInt(),
+                balanceLines = obj.optBoolean("balance_lines", false),
                 kashidaLevel = obj.optInt("stretch_level", 0).coerceIn(0, 3),
+                kashidaMode = kashidaMode,
+                lineHeightMult = obj.optDouble("line_height_mult", 1.15).toFloat().coerceIn(0.8f, 2.0f),
+                curveAmount = curveRaw.coerceIn(-1f, 1f),
+                spans = parsedSpans,
                 normX = (0.5f + obj.optDouble("norm_offset_x", 0.0).toFloat()).coerceIn(0.05f, 0.95f),
                 normY = (0.5f + obj.optDouble("norm_offset_y", 0.0).toFloat()).coerceIn(0.05f, 0.95f),
                 rotationDeg = obj.optDouble("rotation_angle", 0.0).toFloat(),
@@ -267,6 +342,11 @@ object AtharProjectBridge {
             glitchStrength = maxOf(base.glitchStrength, project.glitch),
             gradientScrimStrength = maxOf(base.gradientScrimStrength, project.gradientScrim),
             splitToneWarmth = if (kotlin.math.abs(project.splitTone) > 0.01f) project.splitTone else base.splitToneWarmth,
+            shadowWarmth = if (kotlin.math.abs(project.shadowWarmth) > 0.01f) project.shadowWarmth else base.shadowWarmth,
+            midtoneTint = if (kotlin.math.abs(project.midtoneTint) > 0.01f) project.midtoneTint else base.midtoneTint,
+            highlightWarmth = if (kotlin.math.abs(project.highlightWarmth) > 0.01f) project.highlightWarmth else base.highlightWarmth,
+            proceduralPattern = if (project.proceduralPattern != ProceduralPattern.NONE) project.proceduralPattern else base.proceduralPattern,
+            proceduralPatternAlpha = if (project.proceduralPattern != ProceduralPattern.NONE) project.proceduralPatternAlpha else base.proceduralPatternAlpha,
             textLayers = if (hasEditableLayers) project.textLayers else base.textLayers,
             // Avoid double-drawing text when editable layers were imported directly.
             atharOverlayEnabled = !hasEditableLayers && project.overlayPngPath != null,
@@ -279,10 +359,67 @@ object AtharProjectBridge {
         title: String,
         destUri: Uri,
     ): Result<Unit> = runCatching {
-        val json = buildExportJson(options, title)
         val outStream = requireNotNull(context.contentResolver.openOutputStream(destUri, "w")) {
             "Could not open destination .athar file."
         }
+        writeAtharArchive(context, options, title, outStream)
+    }
+
+    fun exportToTempAtharFile(
+        context: Context,
+        options: ExportOptions,
+        title: String,
+    ): Result<File> = runCatching {
+        val dir = File(context.cacheDir, "athar_bridge").apply { mkdirs() }
+        val safeName = title.ifBlank { "AtharMotion" }
+            .replace(Regex("[^A-Za-z0-9\\u0600-\\u06FF_-]+"), "_")
+            .take(28)
+        val outFile = File(dir, "${safeName}_${System.currentTimeMillis() % 100_000}.athar")
+        outFile.outputStream().use { writeAtharArchive(context, options, title, it) }
+        outFile
+    }
+
+    fun launchAtharStudioWithFile(
+        context: Context,
+        file: File,
+        mimeType: String,
+    ) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        val directIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            setPackage("app.xrtm8.athar")
+            type = mimeType
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val chooserTitle = "Athar Studio"
+        val target = if (directIntent.resolveActivity(context.packageManager) != null) {
+            directIntent
+        } else {
+            android.content.Intent.createChooser(
+                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                },
+                chooserTitle,
+            ).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        context.startActivity(target)
+    }
+
+    private fun writeAtharArchive(
+        context: Context,
+        options: ExportOptions,
+        title: String,
+        outStream: java.io.OutputStream,
+    ) {
+        val json = buildExportJson(options, title)
         outStream.use { rawOut ->
             ZipOutputStream(rawOut).use { zip ->
                 zip.putNextEntry(ZipEntry("project.json"))
@@ -350,8 +487,29 @@ object AtharProjectBridge {
                 JSONObject().apply {
                     put("id", layer.id)
                     put("raw_text", layer.text)
-                    put("display_text", PureArabicKashida.apply(layer.text, layer.kashidaLevel))
+                    put("display_text", PureArabicKashida.apply(layer.text, layer.kashidaLevel, balanceLines = layer.balanceLines, mode = layer.kashidaMode))
                     put("stretch_level", layer.kashidaLevel)
+                    put("kashida_mode", layer.kashidaMode.name)
+                    put("line_height_mult", layer.lineHeightMult.toDouble())
+                    put("curve_amount", layer.curveAmount.toDouble())
+                    put("backdrop_alpha", layer.backdropAlpha.toDouble())
+                    put("balance_lines", layer.balanceLines)
+                    if (layer.spans.isNotEmpty()) {
+                        put(
+                            "word_spans",
+                            JSONArray().apply {
+                                layer.spans.forEach { sp ->
+                                    put(
+                                        JSONObject().apply {
+                                            put("wordIndex", sp.wordIndex)
+                                            put("colorArgb", sp.colorArgb)
+                                            put("scale", sp.scaleFactor.toDouble())
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
                     put("font_size", layer.fontSizeSp.toDouble())
                     put("custom_color", layer.colorArgb.toLong() and 0xFFFFFFFFL)
                     put("stroke_width", layer.strokeWidthPx.toDouble())
@@ -370,10 +528,13 @@ object AtharProjectBridge {
                 },
             )
         }
-        return JSONObject().apply {
-            put("title", title.ifBlank { "Athar Motion Project" })
+        val hasGrading = kotlin.math.abs(options.shadowWarmth) > 0.01f ||
+            kotlin.math.abs(options.midtoneTint) > 0.01f ||
+            kotlin.math.abs(options.highlightWarmth) > 0.01f
+        val canvasObj = JSONObject().apply {
             put("aspect_ratio", aspectRatio)
             put("film_preset", filmPreset)
+            put("is_transparent_bg", true)
             put("background_contrast", (1.0f + options.contrastStrength / 1.4f).toDouble())
             put("background_saturation", (1.0f + options.vibranceStrength / 0.6f).toDouble())
             put("background_shadows", options.shadowsStrength.toDouble())
@@ -386,10 +547,27 @@ object AtharProjectBridge {
             put("glitch_rgb_split", options.glitchStrength.toDouble())
             put("scrim_enabled", options.gradientScrimStrength > 0.01f)
             put("scrim_opacity", options.gradientScrimStrength.toDouble())
+            put("color_grading_enabled", hasGrading)
+            put("lift_red", (options.shadowWarmth * 0.25f).toDouble())
+            put("lift_blue", (-options.shadowWarmth * 0.25f).toDouble())
+            put("gamma_green", (-options.midtoneTint * 0.33f).toDouble())
+            put("gain_red", (options.highlightWarmth * 0.25f).toDouble())
+            put("gain_blue", (-options.highlightWarmth * 0.25f).toDouble())
+            put("pattern_type", options.proceduralPattern.name)
+            put("pattern_opacity", options.proceduralPatternAlpha.toDouble())
             put("layers", layersArr)
             options.textLayers.firstOrNull()?.let { first ->
                 put("active_layer_id", first.id)
             }
+        }
+        val nowMs = System.currentTimeMillis()
+        return JSONObject().apply {
+            put("athar_schema_version", 2)
+            put("project_id", UUID.randomUUID().toString())
+            put("title", title.ifBlank { "Athar Motion Project" })
+            put("created_at", nowMs)
+            put("updated_at", nowMs)
+            put("canvas", canvasObj)
         }
     }
 

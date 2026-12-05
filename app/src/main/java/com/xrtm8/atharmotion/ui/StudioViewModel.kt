@@ -90,6 +90,7 @@ data class StudioUiState(
     val isImporting: Boolean = false,
     val error: AppError? = null,
     val snapshotStatus: SnapshotStatus? = null,
+    val lastSnapshotUri: String? = null,
     val recentExports: List<RecentExportItem> = emptyList(),
     val customPresets: List<CustomPreset> = emptyList(),
     val savedProjects: List<SavedProjectEntry> = emptyList(),
@@ -563,9 +564,33 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             state.isHoldComparingOriginal,
             state.simulateCompression,
         )
+        val updatedProjects = state.source?.let { src ->
+            val snapshot = prefs.encodeOptionsSnapshot(updated)
+            val existing = state.savedProjects
+            val idx = existing.indexOfFirst { it.uriString == src.uriString }
+            if (idx >= 0) {
+                existing.mapIndexed { i, entry ->
+                    if (i == idx) {
+                        entry.copy(
+                            updatedAtMs = System.currentTimeMillis(),
+                            postFormat = updated.postFormat,
+                            preset = updated.preset,
+                            textLayerCount = updated.textLayers.size,
+                            isImageSource = src.isImageSource,
+                            optionsSnapshotJson = snapshot,
+                        )
+                    } else {
+                        entry
+                    }
+                }.also { prefs.saveSavedProjects(it) }
+            } else {
+                existing
+            }
+        } ?: state.savedProjects
         _uiState.update {
             it.copy(
                 options = updated,
+                savedProjects = updatedProjects,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
             )
@@ -591,10 +616,68 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             _uiState.update {
-                it.copy(snapshotStatus = if (saved.isSuccess) SnapshotStatus.SAVED else SnapshotStatus.FAILED)
+                it.copy(
+                    snapshotStatus = if (saved.isSuccess) SnapshotStatus.SAVED else SnapshotStatus.FAILED,
+                    lastSnapshotUri = saved.getOrNull()?.toString() ?: it.lastSnapshotUri,
+                )
             }
-            delay(2_600L)
+            delay(4_000L)
             _uiState.update { it.copy(snapshotStatus = null) }
+        }
+    }
+
+    fun sendLastSnapshotToAtharStudio() {
+        val uriStr = _uiState.value.lastSnapshotUri ?: return
+        val app = getApplication<Application>()
+        val uri = uriStr.toUri()
+        val directIntent = Intent(Intent.ACTION_SEND).apply {
+            setPackage("app.xrtm8.athar")
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val target = if (directIntent.resolveActivity(app.packageManager) != null) {
+            directIntent
+        } else {
+            Intent.createChooser(
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                },
+                "Athar Studio",
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        runCatching { app.startActivity(target) }
+    }
+
+    fun sendProjectToAtharStudio() {
+        val state = _uiState.value
+        val app = getApplication<Application>()
+        val title = state.options.atharProjectTitle
+            ?: state.source?.name?.substringBeforeLast('.')
+            ?: "Athar Motion"
+        viewModelScope.launch {
+            val fileResult = withContext(Dispatchers.IO) {
+                AtharProjectBridge.exportToTempAtharFile(app, state.options, title)
+            }
+            fileResult.onSuccess { file ->
+                runCatching {
+                    AtharProjectBridge.launchAtharStudioWithFile(app, file, "application/octet-stream")
+                }
+            }
+        }
+    }
+
+    fun detachAtharOverlay() {
+        updateOptions {
+            it.copy(
+                atharOverlayPath = null,
+                atharProjectTitle = null,
+                atharOverlayEnabled = false,
+            )
         }
     }
 
@@ -647,6 +730,41 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 addedAudioStartMs = 0L,
                 replaceOriginalAudio = false,
             )
+        }
+    }
+
+    fun addExtraClip(uri: Uri) {
+        if (_uiState.value.isLocked) return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val meta = withContext(Dispatchers.IO) {
+                runCatching {
+                    app.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                val mime = app.contentResolver.getType(uri).orEmpty()
+                if (mime.startsWith("image/")) {
+                    MediaInspector.inspectImageUri(app, uri, 4_000L).getOrNull()
+                } else {
+                    MediaInspector.inspectUri(app, uri).getOrNull()
+                }
+            }
+            if (meta != null && !_uiState.value.isLocked) {
+                updateOptions { it.copy(extraClips = it.extraClips + meta) }
+            }
+        }
+    }
+
+    fun removeExtraClip(index: Int) {
+        if (_uiState.value.isLocked) return
+        updateOptions { opts ->
+            if (index in opts.extraClips.indices) {
+                opts.copy(extraClips = opts.extraClips.toMutableList().apply { removeAt(index) })
+            } else {
+                opts
+            }
         }
     }
 
@@ -861,7 +979,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun importImage(uri: Uri, initialDurationMs: Long = 5_000L) {
+    fun importImage(
+        uri: Uri,
+        initialDurationMs: Long = 5_000L,
+        restoredOptions: ExportOptions? = null,
+    ) {
         if (_uiState.value.isLocked) return
         pendingExternalAthar.set(false)
         val app = getApplication<Application>()
@@ -881,7 +1003,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     redoStack.clear()
                 }
                 _uiState.update { state ->
-                    val nextOptions = state.options.copy(
+                    val nextOptions = (restoredOptions ?: state.options.copy(
                         cropOffsetX = 0f,
                         cropOffsetY = 0f,
                         rotationDegrees = 0,
@@ -890,6 +1012,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         trimEndMs = meta.durationMs,
                         playbackSpeed = 1.0f,
                         kenBurnsMode = com.xrtm8.atharmotion.model.KenBurnsMode.NONE,
+                        atmosphereMask = com.xrtm8.atharmotion.model.AtmosphereMask.NONE,
                         cinemaMaskMode = com.xrtm8.atharmotion.model.CinemaMaskMode.NONE,
                         gradientScrimStrength = 0f,
                         textLayers = emptyList(),
@@ -897,14 +1020,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         addedAudioName = null,
                         addedAudioStartMs = 0L,
                         replaceOriginalAudio = false,
-                    ).normalizedForPlatform(caps)
+                    )).normalizedForPlatform(caps)
                     prefs.saveOptions(nextOptions)
+                    val entry = SavedProjectEntry(
+                        id = meta.uriString,
+                        title = meta.name,
+                        uriString = meta.uriString,
+                        updatedAtMs = System.currentTimeMillis(),
+                        postFormat = nextOptions.postFormat,
+                        preset = nextOptions.preset,
+                        textLayerCount = nextOptions.textLayers.size,
+                        isImageSource = true,
+                        optionsSnapshotJson = prefs.encodeOptionsSnapshot(nextOptions),
+                    )
+                    val updatedProjects = (listOf(entry) + state.savedProjects.filterNot { it.uriString == meta.uriString })
+                        .take(8)
+                        .also { prefs.saveSavedProjects(it) }
                     syncShaderParams(nextOptions, state.splitCompareEnabled, state.splitPosition, false, false, state.simulateCompression)
                     state.copy(
                         source = meta,
                         capabilities = caps,
                         options = nextOptions,
-                        selectedTextLayerId = null,
+                        savedProjects = updatedProjects,
+                        selectedTextLayerId = nextOptions.textLayers.firstOrNull()?.id,
                         suggestedPreset = null,
                         currentScreen = AppScreen.STUDIO,
                         activeDockTab = 0,
@@ -930,13 +1068,58 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openSavedProject(entry: SavedProjectEntry) {
         if (_uiState.value.isLocked) return
-        importVideo(entry.uriString.toUri(), initialPostFormat = entry.postFormat, initialPreset = entry.preset)
+        val restored = prefs.decodeOptionsSnapshot(entry.optionsSnapshotJson, _uiState.value.options)
+        if (entry.isImageSource) {
+            importImage(
+                uri = entry.uriString.toUri(),
+                initialDurationMs = restored?.trimEndMs ?: 5_000L,
+                restoredOptions = restored,
+            )
+        } else {
+            importVideo(
+                uri = entry.uriString.toUri(),
+                initialPostFormat = entry.postFormat,
+                initialPreset = entry.preset,
+                restoredOptions = restored,
+            )
+        }
+    }
+
+    fun renameSavedProject(projectId: String, newTitle: String) {
+        val trimmed = newTitle.trim()
+        if (trimmed.isEmpty()) return
+        val updated = _uiState.value.savedProjects.map { entry ->
+            if (entry.id == projectId) entry.copy(title = trimmed, updatedAtMs = System.currentTimeMillis()) else entry
+        }
+        prefs.saveSavedProjects(updated)
+        _uiState.update { it.copy(savedProjects = updated) }
+    }
+
+    fun duplicateSavedProject(projectId: String) {
+        val current = _uiState.value.savedProjects
+        val target = current.firstOrNull { it.id == projectId } ?: return
+        val suffix = if (_uiState.value.language == AppLanguage.AR) " (نسخة)" else " (Copy)"
+        val copyEntry = target.copy(
+            id = java.util.UUID.randomUUID().toString(),
+            title = "${target.title}$suffix",
+            updatedAtMs = System.currentTimeMillis(),
+        )
+        val updated = (listOf(copyEntry) + current).take(24)
+        prefs.saveSavedProjects(updated)
+        _uiState.update { it.copy(savedProjects = updated) }
+    }
+
+    fun deleteSavedProject(projectId: String) {
+        val updated = _uiState.value.savedProjects.filterNot { it.id == projectId }
+        prefs.saveSavedProjects(updated)
+        _uiState.update { it.copy(savedProjects = updated) }
     }
 
     fun importVideo(
         uri: Uri,
         initialPostFormat: PostFormat? = null,
         initialPreset: EnhancementPreset? = null,
+        restoredOptions: ExportOptions? = null,
     ) {
         if (_uiState.value.isLocked) return
         pendingExternalAthar.set(false)
@@ -976,7 +1159,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 _uiState.update { state ->
                     val base = initialPreset?.let { state.options.withPreset(it) } ?: state.options
-                    val nextOptions = base.copy(
+                    val nextOptions = (restoredOptions ?: base.copy(
                         postFormat = initialPostFormat ?: base.postFormat,
                         cropOffsetX = 0f,
                         cropOffsetY = 0f,
@@ -985,6 +1168,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         trimStartMs = 0L,
                         trimEndMs = meta.durationMs,
                         playbackSpeed = 1.0f,
+                        kenBurnsMode = com.xrtm8.atharmotion.model.KenBurnsMode.NONE,
+                        atmosphereMask = com.xrtm8.atharmotion.model.AtmosphereMask.NONE,
                         cinemaMaskMode = com.xrtm8.atharmotion.model.CinemaMaskMode.NONE,
                         gradientScrimStrength = 0f,
                         textLayers = emptyList(),
@@ -992,7 +1177,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         addedAudioName = null,
                         addedAudioStartMs = 0L,
                         replaceOriginalAudio = false,
-                    ).normalizedForPlatform(caps)
+                    )).normalizedForPlatform(caps)
                     prefs.saveOptions(nextOptions)
                     val suggestion = when {
                         profile != null && profile.averageLuma < 0.28f && nextOptions.preset != EnhancementPreset.LOW_LIGHT ->
@@ -1024,6 +1209,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             postFormat = nextOptions.postFormat,
                             preset = nextOptions.preset,
                             textLayerCount = nextOptions.textLayers.size,
+                            isImageSource = false,
+                            optionsSnapshotJson = prefs.encodeOptionsSnapshot(nextOptions),
                         )
                         (listOf(entry) + state.savedProjects.filterNot { it.uriString == meta.uriString }).take(8).also {
                             prefs.saveSavedProjects(it)
@@ -1206,6 +1393,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 glitch = options.glitchStrength,
                 flutedGlass = options.flutedGlassStrength,
                 splitTone = options.splitToneWarmth,
+                shadowWarmth = options.shadowWarmth,
+                midtoneTint = options.midtoneTint,
+                highlightWarmth = options.highlightWarmth,
                 gradientScrim = options.gradientScrimStrength,
                 cinemaMaskMode = options.cinemaMaskMode.ordinal,
                 monochrome = options.preset == EnhancementPreset.BW_NOIR,

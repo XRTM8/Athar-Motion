@@ -4,12 +4,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -32,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +66,8 @@ internal fun PresetsDrawerContent(
     onSaveCustomPreset: (String) -> Unit,
     onDeleteCustomPreset: (String) -> Unit,
     onExportAthar: () -> Unit = {},
+    onSendToAtharStudio: () -> Unit = {},
+    onDetachAtharOverlay: () -> Unit = {},
 ) {
     val palette = LocalStudioPalette.current
     var showSaveRow by remember { mutableStateOf(false) }
@@ -111,28 +123,62 @@ internal fun PresetsDrawerContent(
         }
     }
 
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val filmPresets = remember {
         listOf(
-            EnhancementPreset.NATURAL,
-            EnhancementPreset.SOCIAL_POP,
-            EnhancementPreset.CRISP_TEXT,
-            EnhancementPreset.LOW_LIGHT,
-            EnhancementPreset.CINEMA,
-            EnhancementPreset.KODAK_GOLD,
-            EnhancementPreset.CINESTILL_800T,
-            EnhancementPreset.BW_NOIR,
-        ).forEach { preset ->
-            ChoiceChip(
-                label = strings.presetLabel(preset),
-                selected = options.preset == preset,
-                onClick = { onApplyPreset(preset) },
-            )
+            EnhancementPreset.NATURAL to listOf(Color(0xFF475569), Color(0xFF94A3B8), Color(0xFFE2E8F0)),
+            EnhancementPreset.SOCIAL_POP to listOf(Color(0xFF2563EB), Color(0xFFEC4899), Color(0xFFF59E0B)),
+            EnhancementPreset.CRISP_TEXT to listOf(Color(0xFF0F172A), Color(0xFF38BDF8), Color(0xFFF8FAFC)),
+            EnhancementPreset.LOW_LIGHT to listOf(Color(0xFF1E1B4B), Color(0xFF4338CA), Color(0xFF818CF8)),
+            EnhancementPreset.CINEMA to listOf(Color(0xFF0F766E), Color(0xFF1E293B), Color(0xFFD97706)),
+            EnhancementPreset.KODAK_GOLD to listOf(Color(0xFF78350F), Color(0xFFD97706), Color(0xFFFDE68A)),
+            EnhancementPreset.CINESTILL_800T to listOf(Color(0xFF0E7490), Color(0xFF164E63), Color(0xFFFB7185)),
+            EnhancementPreset.BW_NOIR to listOf(Color(0xFF09090B), Color(0xFF52525B), Color(0xFFFAFAFA)),
+        )
+    }
+
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(vertical = 2.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        items(filmPresets, key = { it.first.name }) { (preset, swatchColors) ->
+            val selected = options.preset == preset
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .width(92.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) palette.accentSoft else palette.elevated)
+                    .border(
+                        width = if (selected) 1.5.dp else 0.75.dp,
+                        color = if (selected) palette.accentFill else palette.border,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .clickable { onApplyPreset(preset) }
+                    .padding(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(22.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Brush.horizontalGradient(swatchColors)),
+                )
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = strings.presetLabel(preset),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected && !palette.isLight) StudioColors.PureWhite else palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (options.preset == EnhancementPreset.CUSTOM && options.activeCustomPresetId == null) {
-            ChoiceChip(label = strings.presetCustom, selected = true, onClick = {})
+            item(key = "CUSTOM") {
+                ChoiceChip(label = strings.presetCustom, selected = true, onClick = {})
+            }
         }
     }
 
@@ -175,8 +221,13 @@ internal fun PresetsDrawerContent(
 
     if (options.atharOverlayPath != null) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.elevated)
+                .border(0.75.dp, palette.border, RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -192,19 +243,41 @@ internal fun PresetsDrawerContent(
                 onCheckedChange = { checked -> onUpdateOptions { it.copy(atharOverlayEnabled = checked) } },
                 colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
             )
+            IconButton(onClick = onDetachAtharOverlay, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Detach .athar", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+            }
         }
     }
 
-    OutlinedButton(
-        onClick = onExportAthar,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            text = if (strings.isArabic) "تصدير كمشروع .athar" else "Export as .athar Template",
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.accentInk,
-            fontWeight = FontWeight.Bold,
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = onExportAthar,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = if (strings.isArabic) "تصدير .athar" else "Export .athar",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.accentInk,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Button(
+            onClick = onSendToAtharStudio,
+            colors = ButtonDefaults.buttonColors(containerColor = palette.accentFill),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = if (strings.isArabic) "فتح في أثر استوديو" else "Open in Athar Studio",
+                style = MaterialTheme.typography.labelSmall,
+                color = StudioColors.PureWhite,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

@@ -115,8 +115,8 @@ internal fun TextCanvasOverlay(
             layers.forEach { layer ->
                 if (!layer.isVisibleAt(currentPositionMs)) return@forEach
                 val isSelected = isInteractive && layer.id == selectedLayerId
-                val shapedText = remember(layer.text, layer.kashidaLevel) {
-                    PureArabicKashida.apply(layer.text, layer.kashidaLevel)
+                val shapedText = remember(layer.text, layer.kashidaLevel, layer.balanceLines, layer.kashidaMode) {
+                    PureArabicKashida.apply(layer.text, layer.kashidaLevel, layer.balanceLines, layer.kashidaMode)
                 }
                 val typeface = remember(layer.fontKey) {
                     VideoFontManager.resolveTypeface(context, layer.fontKey)
@@ -148,6 +148,18 @@ internal fun TextCanvasOverlay(
                             scaleX = layer.scale
                             scaleY = layer.scale
                         }
+                        .then(
+                            if (layer.backdropAlpha > 0.01f) {
+                                Modifier
+                                    .background(
+                                        Color(layer.backdropColorArgb).copy(alpha = layer.backdropAlpha.coerceIn(0f, 1f)),
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .then(
                             if (isSelected) {
                                 Modifier
@@ -214,11 +226,38 @@ internal fun TextCanvasOverlay(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val annotatedFill = remember(shapedText, layer.spans, layer.colorArgb) {
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append(shapedText)
+                            if (layer.spans.isNotEmpty()) {
+                                val words = shapedText.split(Regex("\\s+"))
+                                var cursor = 0
+                                words.forEachIndexed { wIdx, w ->
+                                    val start = shapedText.indexOf(w, cursor)
+                                    if (start >= 0) {
+                                        val end = start + w.length
+                                        cursor = end
+                                        layer.spans.firstOrNull { it.wordIndex == wIdx }?.let { sp ->
+                                            addStyle(
+                                                androidx.compose.ui.text.SpanStyle(
+                                                    color = Color(sp.colorArgb),
+                                                    fontSize = fontSizeSp * sp.scaleFactor,
+                                                ),
+                                                start,
+                                                end,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (strokeWidthPx > 0.2f) {
                         Text(
                             text = shapedText,
                             color = Color(layer.strokeColorArgb),
                             fontSize = fontSizeSp,
+                            lineHeight = fontSizeSp * layer.lineHeightMult.coerceIn(0.8f, 2.2f),
                             fontFamily = fontFamily,
                             textAlign = TextAlign.Center,
                             style = TextStyle(
@@ -231,9 +270,10 @@ internal fun TextCanvasOverlay(
                         )
                     }
                     Text(
-                        text = shapedText,
+                        text = annotatedFill,
                         color = Color(layer.colorArgb),
                         fontSize = fontSizeSp,
+                        lineHeight = fontSizeSp * layer.lineHeightMult.coerceIn(0.8f, 2.2f),
                         fontFamily = fontFamily,
                         textAlign = TextAlign.Center,
                         style = TextStyle(

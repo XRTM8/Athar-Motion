@@ -1,16 +1,20 @@
 package com.xrtm8.atharmotion
 
 import com.xrtm8.atharmotion.engine.AppUpdater
+import com.xrtm8.atharmotion.engine.AtharProjectBridge
 import com.xrtm8.atharmotion.engine.Biquad
 import com.xrtm8.atharmotion.engine.PureArabicKashida
 import com.xrtm8.atharmotion.model.DeviceCapabilities
 import com.xrtm8.atharmotion.model.ExportOptions
 import com.xrtm8.atharmotion.model.ExportPlanCalculator
+import com.xrtm8.atharmotion.model.KashidaMode
 import com.xrtm8.atharmotion.model.KenBurnsMode
 import com.xrtm8.atharmotion.model.OutputResolution
 import com.xrtm8.atharmotion.model.PostFormat
+import com.xrtm8.atharmotion.model.ProceduralPattern
 import com.xrtm8.atharmotion.model.TextAnimationMode
 import com.xrtm8.atharmotion.model.TextLayerJsonCodec
+import com.xrtm8.atharmotion.model.TextWordSpan
 import com.xrtm8.atharmotion.model.VideoMetadata
 import com.xrtm8.atharmotion.model.VideoTextLayer
 import org.junit.Assert.assertEquals
@@ -123,9 +127,113 @@ class RemediationVerificationTest {
             id = "anim1",
             text = "أثر موشن",
             animationMode = TextAnimationMode.SLIDE_UP,
+            balanceLines = true,
+            backdropAlpha = 0.65f,
+            backdropColorArgb = 0xFF221122.toInt(),
         )
         val decoded = TextLayerJsonCodec.decode(TextLayerJsonCodec.encode(listOf(layer)))
         assertEquals(1, decoded.size)
         assertEquals(TextAnimationMode.SLIDE_UP, decoded.first().animationMode)
+        assertTrue(decoded.first().balanceLines)
+        assertEquals(0.65f, decoded.first().backdropAlpha, 0.01f)
+        assertEquals(0xFF221122.toInt(), decoded.first().backdropColorArgb)
+    }
+
+    @Test
+    fun pureArabicKashidaBalancesMultilineParagraphs() {
+        val poem = "أثر يبقى\nفي الذاكرة العربية الأصيلة"
+        val balanced = PureArabicKashida.apply(poem, level = 1, balanceLines = true)
+        val lines = balanced.split('\n')
+        assertEquals(2, lines.size)
+        assertTrue("Shorter first line should receive tatweel balancing", lines[0].contains('\u0640'))
+    }
+
+    @Test
+    fun kashidaModesAndRichSpansRoundTripThroughCodec() {
+        val stretched = PureArabicKashida.apply("جمال العربية", level = 2, mode = KashidaMode.PRE_FINAL)
+        assertTrue(stretched.contains('\u0640'))
+
+        val layer = VideoTextLayer(
+            id = "rich1",
+            text = "بسم الله الرحمن الرحيم",
+            kashidaMode = KashidaMode.TEETH,
+            lineHeightMult = 1.45f,
+            curveAmount = -0.35f,
+            spans = listOf(TextWordSpan(wordIndex = 1, colorArgb = 0xFFD4AF37.toInt(), scaleFactor = 1.25f)),
+        )
+        val decoded = TextLayerJsonCodec.decode(TextLayerJsonCodec.encode(listOf(layer))).single()
+        assertEquals(KashidaMode.TEETH, decoded.kashidaMode)
+        assertEquals(1.45f, decoded.lineHeightMult, 0.01f)
+        assertEquals(-0.35f, decoded.curveAmount, 0.01f)
+        assertEquals(1, decoded.spans.size)
+        assertEquals(1, decoded.spans.first().wordIndex)
+        assertEquals(0xFFD4AF37.toInt(), decoded.spans.first().colorArgb)
+    }
+
+    @Test
+    fun extraClipsExtendPlanDurationAndCarryProceduralPattern() {
+        val main = VideoMetadata(
+            uriString = "content://media/external/video/1",
+            name = "clip1.mp4",
+            width = 1080,
+            height = 1920,
+            displayWidth = 1080,
+            displayHeight = 1920,
+            durationMs = 5_000L,
+            frameRate = 30.0,
+            mimeType = "video/mp4",
+            hasAudio = true,
+            isHdr = false,
+            sizeBytes = 1_000_000L,
+        )
+        val extra = main.copy(uriString = "content://media/external/video/2", name = "clip2.mp4", durationMs = 3_500L)
+        val opts = ExportOptions(
+            proceduralPattern = ProceduralPattern.ISLAMIC_STAR,
+            proceduralPatternAlpha = 0.40f,
+            extraClips = listOf(extra),
+        )
+        val plan = ExportPlanCalculator.buildPlan(main, opts, DeviceCapabilities()).getOrThrow()
+        assertEquals(8_500L, plan.effectiveDurationMs)
+        assertEquals(ProceduralPattern.ISLAMIC_STAR, plan.proceduralPattern)
+        assertEquals(0.40f, plan.proceduralPatternAlpha, 0.01f)
+        assertEquals(1, plan.extraClips.size)
+    }
+
+    @Test
+    fun atharProjectBridgeReadsAndWritesV2CanvasSchema() {
+        val layer = VideoTextLayer(
+            id = "l1",
+            text = "أثر موشن",
+            backdropAlpha = 0.55f,
+            kashidaMode = KashidaMode.SMART,
+            lineHeightMult = 1.3f,
+            curveAmount = 0.25f,
+            spans = listOf(TextWordSpan(wordIndex = 0, colorArgb = 0xFFD4AF37.toInt(), scaleFactor = 1.1f)),
+        )
+        val options = ExportOptions(
+            postFormat = PostFormat.FEED,
+            shadowWarmth = 0.4f,
+            midtoneTint = -0.3f,
+            highlightWarmth = 0.6f,
+            proceduralPattern = ProceduralPattern.ISLAMIC_STAR,
+            proceduralPatternAlpha = 0.35f,
+            textLayers = listOf(layer),
+        )
+        val exportedJson = AtharProjectBridge.buildExportJson(options, "Ecosystem Test")
+        assertEquals(2, exportedJson.optInt("athar_schema_version"))
+        assertTrue(exportedJson.has("canvas"))
+
+        val parsed = AtharProjectBridge.parseProjectJson(exportedJson)
+        assertEquals("Ecosystem Test", parsed.title)
+        assertEquals(PostFormat.FEED, parsed.postFormat)
+        assertEquals(ProceduralPattern.ISLAMIC_STAR, parsed.proceduralPattern)
+        assertEquals(0.35f, parsed.proceduralPatternAlpha, 0.01f)
+        assertEquals(0.4f, parsed.shadowWarmth, 0.05f)
+        assertEquals(-0.3f, parsed.midtoneTint, 0.05f)
+        assertEquals(0.6f, parsed.highlightWarmth, 0.05f)
+        assertEquals(1, parsed.textLayers.size)
+        assertEquals(0.55f, parsed.textLayers.first().backdropAlpha, 0.02f)
+        assertEquals(0.25f, parsed.textLayers.first().curveAmount, 0.02f)
+        assertEquals(1, parsed.textLayers.first().spans.size)
     }
 }

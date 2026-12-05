@@ -78,6 +78,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val pickExtraClipLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.PickVisualMedia(),
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.addExtraClip(uri)
+                }
+            }
+
             val pickAudioLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenDocument(),
             ) { uri ->
@@ -152,6 +160,15 @@ class MainActivity : ComponentActivity() {
                     },
                     onPickAudioTrack = { pickAudioLauncher.launch(arrayOf("audio/*")) },
                     onClearAudioTrack = viewModel::clearAddedAudioTrack,
+                    onAddExtraClip = {
+                        pickExtraClipLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                        )
+                    },
+                    onRemoveExtraClip = viewModel::removeExtraClip,
+                    onSendToAtharStudio = viewModel::sendProjectToAtharStudio,
+                    onDetachAtharOverlay = viewModel::detachAtharOverlay,
+                    onSendSnapshotToAtharStudio = viewModel::sendLastSnapshotToAtharStudio,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onToggleTheme = viewModel::toggleTheme,
                     onSelectDockTab = viewModel::selectDockTab,
@@ -217,6 +234,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onDeleteRecent = viewModel::deleteRecentExport,
                     onOpenSavedProject = viewModel::openSavedProject,
+                    onRenameSavedProject = viewModel::renameSavedProject,
+                    onDuplicateSavedProject = viewModel::duplicateSavedProject,
+                    onDeleteSavedProject = viewModel::deleteSavedProject,
                     onRefreshRecents = viewModel::refreshRecentExports,
                     onDismissError = viewModel::dismissError,
                     onCheckUpdate = { viewModel.checkForUpdates(manual = true) },

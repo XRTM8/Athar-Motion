@@ -1,9 +1,13 @@
 package com.xrtm8.atharmotion.ui.components.tabs
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,7 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Flip
@@ -188,6 +199,99 @@ internal fun OutputDrawerContent(
         }
     }
     } else {
+
+    Text(if (strings.isArabic) "أقنعة الظل والإضاءة" else "Light & Shadow Masks", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        com.xrtm8.atharmotion.model.AtmosphereMask.entries.forEach { mask ->
+            val selected = options.atmosphereMask == mask
+            val thumbBmp = remember(mask.assetName) {
+                mask.assetName?.let { name ->
+                    runCatching {
+                        context.assets.open("masks/thumbs/$name").use { stream ->
+                            android.graphics.BitmapFactory.decodeStream(stream)
+                        }
+                    }.getOrNull()
+                }
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .width(74.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) palette.accentSoft else palette.elevated)
+                    .border(if (selected) 1.dp else 0.5.dp, if (selected) palette.accentFill else palette.border, RoundedCornerShape(10.dp))
+                    .clickable { onUpdateOptions { it.copy(atmosphereMask = mask) } }
+                    .padding(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.canvas),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (thumbBmp != null) {
+                        Image(
+                            bitmap = thumbBmp.asImageBitmap(),
+                            contentDescription = mask.labelEn,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(46.dp),
+                        )
+                    } else {
+                        Text(
+                            text = "∅",
+                            color = palette.textMuted,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+                Text(
+                    text = if (strings.isArabic) mask.labelAr else mask.labelEn,
+                    color = if (selected) palette.accentInk else palette.textPrimary,
+                    fontSize = 9.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+
+    if (options.atmosphereMask != com.xrtm8.atharmotion.model.AtmosphereMask.NONE) {
+        StudioSlider(
+            title = if (strings.isArabic) "شدة القناع" else "Mask Opacity",
+            value = options.atmosphereMaskOpacity,
+            onValueChange = { v -> onUpdateOptions { it.copy(atmosphereMaskOpacity = v.coerceIn(0.1f, 1.0f)) } },
+            valueRange = 0.1f..1.0f,
+            defaultValue = 0.70f,
+        )
+    }
+
+    Text(if (strings.isArabic) "زخارف ونقوش هندسية" else "Geometric Patterns", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.xrtm8.atharmotion.model.ProceduralPattern.entries.forEach { pat ->
+            ChoiceChip(
+                label = if (strings.isArabic) pat.labelAr else pat.labelEn,
+                selected = options.proceduralPattern == pat,
+                onClick = { onUpdateOptions { it.copy(proceduralPattern = pat) } },
+            )
+        }
+    }
+    if (options.proceduralPattern != com.xrtm8.atharmotion.model.ProceduralPattern.NONE) {
+        StudioSlider(
+            title = if (strings.isArabic) "شفافية الزخرفة" else "Pattern Opacity",
+            value = options.proceduralPatternAlpha,
+            onValueChange = { v -> onUpdateOptions { it.copy(proceduralPatternAlpha = v.coerceIn(0.05f, 1.0f)) } },
+            valueRange = 0.05f..1.0f,
+            defaultValue = 0.25f,
+        )
+    }
 
     Text(if (strings.isArabic) "حركة الكاميرا" else "Camera Motion", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -39,10 +39,42 @@ object TextOverlayRenderer {
         val densityScale = shortEdge / 360f
 
         visible.forEach { layer ->
-            val shaped = PureArabicKashida.apply(layer.text, layer.kashidaLevel)
+            val shaped = PureArabicKashida.apply(layer.text, layer.kashidaLevel, layer.balanceLines, layer.kashidaMode)
             if (shaped.isBlank()) return@forEach
             val tf: Typeface = VideoFontManager.resolveTypeface(context, layer.fontKey)
             val textSizePx = (layer.fontSizeSp * densityScale).coerceAtLeast(16f)
+
+            val richText: CharSequence = if (layer.spans.isEmpty()) {
+                shaped
+            } else {
+                val spannable = android.text.SpannableStringBuilder(shaped)
+                val words = shaped.split(Regex("\\s+"))
+                var cursor = 0
+                words.forEachIndexed { wIdx, w ->
+                    val start = shaped.indexOf(w, cursor)
+                    if (start >= 0) {
+                        val end = start + w.length
+                        cursor = end
+                        layer.spans.firstOrNull { it.wordIndex == wIdx }?.let { sp ->
+                            spannable.setSpan(
+                                android.text.style.ForegroundColorSpan(sp.colorArgb),
+                                start,
+                                end,
+                                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            )
+                            if (kotlin.math.abs(sp.scaleFactor - 1f) > 0.05f) {
+                                spannable.setSpan(
+                                    android.text.style.RelativeSizeSpan(sp.scaleFactor),
+                                    start,
+                                    end,
+                                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                                )
+                            }
+                        }
+                    }
+                }
+                spannable
+            }
 
             val fillPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = tf
@@ -67,15 +99,18 @@ object TextOverlayRenderer {
             }
 
             val maxTextW = (safeW * 0.88f).toInt().coerceAtLeast(64)
-            val fillLayout = StaticLayout.Builder.obtain(shaped, 0, shaped.length, fillPaint, maxTextW)
+            val lineSpacing = layer.lineHeightMult.coerceIn(0.8f, 2.2f)
+            val fillLayout = StaticLayout.Builder.obtain(richText, 0, richText.length, fillPaint, maxTextW)
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
                 .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                .setLineSpacing(0f, lineSpacing)
                 .setIncludePad(false)
                 .build()
             val strokeLayout = strokePaint?.let { sp ->
                 StaticLayout.Builder.obtain(shaped, 0, shaped.length, sp, maxTextW)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
                     .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                    .setLineSpacing(0f, lineSpacing)
                     .setIncludePad(false)
                     .build()
             }
@@ -112,9 +147,47 @@ object TextOverlayRenderer {
                 translate(cx, cy + animOffsetY)
                 rotate(layer.rotationDeg)
                 scale(layer.scale * animScale, layer.scale * animScale)
-                translate(-maxTextW * 0.5f, -fillLayout.height * 0.5f)
-                strokeLayout?.draw(this)
-                fillLayout.draw(this)
+                if (layer.backdropAlpha > 0.01f) {
+                    val lineMaxW = (0 until fillLayout.lineCount)
+                        .maxOfOrNull { fillLayout.getLineWidth(it) }
+                        ?.coerceAtLeast(32f) ?: maxTextW.toFloat()
+                    val padX = textSizePx * 0.55f
+                    val padY = textSizePx * 0.28f
+                    val rect = android.graphics.RectF(
+                        -lineMaxW * 0.5f - padX,
+                        -fillLayout.height * 0.5f - padY,
+                        lineMaxW * 0.5f + padX,
+                        fillLayout.height * 0.5f + padY,
+                    )
+                    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = layer.backdropColorArgb
+                        alpha = ((layer.backdropAlpha.coerceIn(0f, 1f) * (animAlpha / 255f)) * 255f).toInt().coerceIn(0, 255)
+                        style = Paint.Style.FILL
+                    }
+                    val corner = textSizePx * 0.35f
+                    canvas.drawRoundRect(rect, corner, corner, bgPaint)
+                }
+                if (kotlin.math.abs(layer.curveAmount) > 0.05f && !shaped.contains('\n')) {
+                    val arcW = (fillPaint.measureText(shaped).coerceAtLeast(textSizePx * 3f)) * 1.15f
+                    val radius = (arcW / (kotlin.math.abs(layer.curveAmount) * 1.6f)).coerceAtLeast(arcW * 0.55f)
+                    val path = android.graphics.Path()
+                    val sweep = (arcW / radius) * (180f / Math.PI.toFloat())
+                    if (layer.curveAmount > 0f) {
+                        val oval = android.graphics.RectF(-radius, 0f, radius, radius * 2f)
+                        path.addArc(oval, 270f - sweep * 0.5f, sweep)
+                    } else {
+                        val oval = android.graphics.RectF(-radius, -radius * 2f, radius, 0f)
+                        path.addArc(oval, 90f + sweep * 0.5f, -sweep)
+                    }
+                    fillPaint.textAlign = Paint.Align.CENTER
+                    strokePaint?.textAlign = Paint.Align.CENTER
+                    strokePaint?.let { drawTextOnPath(shaped, path, 0f, 0f, it) }
+                    drawTextOnPath(shaped, path, 0f, 0f, fillPaint)
+                } else {
+                    translate(-maxTextW * 0.5f, -fillLayout.height * 0.5f)
+                    strokeLayout?.draw(this)
+                    fillLayout.draw(this)
+                }
             }
         }
         return bitmap

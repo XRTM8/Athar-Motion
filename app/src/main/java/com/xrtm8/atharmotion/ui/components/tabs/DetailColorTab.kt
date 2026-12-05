@@ -63,6 +63,9 @@ internal fun DetailAndColorDrawerContent(
                 StudioSlider(strings.warmth, options.warmthStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, warmthStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
                 StudioSlider(strings.contrast, options.contrastStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, contrastStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0.10f)
                 StudioSlider(strings.shadows, options.shadowsStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, shadowsStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
+                StudioSlider(if (strings.isArabic) "دفء الظلال" else "Shadow Tone", options.shadowWarmth, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, shadowWarmth = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
+                StudioSlider(if (strings.isArabic) "صبغة الوسط (Tint)" else "Midtone Tint", options.midtoneTint, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, midtoneTint = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
+                StudioSlider(if (strings.isArabic) "دفء الإضاءات" else "Highlight Tone", options.highlightWarmth, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, highlightWarmth = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

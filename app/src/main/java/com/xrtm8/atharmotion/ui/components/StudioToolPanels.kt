@@ -88,6 +88,10 @@ fun StudioConsoleDrawer(
     onClosePanel: () -> Unit,
     modifier: Modifier = Modifier,
     onSetImageDurationMs: (Long) -> Unit = {},
+    onAddExtraClip: () -> Unit = {},
+    onRemoveExtraClip: (Int) -> Unit = {},
+    onSendToAtharStudio: () -> Unit = {},
+    onDetachAtharOverlay: () -> Unit = {},
 ) {
     val palette = LocalStudioPalette.current
     val tabTitle = when (selectedTab) {
@@ -245,6 +249,8 @@ fun StudioConsoleDrawer(
                                     onSaveCustomPreset = onSaveCustomPreset,
                                     onDeleteCustomPreset = onDeleteCustomPreset,
                                     onExportAthar = onExportAthar,
+                                    onSendToAtharStudio = onSendToAtharStudio,
+                                    onDetachAtharOverlay = onDetachAtharOverlay,
                                 )
                             } else {
                                 DetailAndColorDrawerContent(
@@ -272,6 +278,8 @@ fun StudioConsoleDrawer(
                             onClearAudioTrack = onClearAudioTrack,
                             onSeekPreview = onSeekPreview,
                             onSetImageDurationMs = onSetImageDurationMs,
+                            onAddExtraClip = onAddExtraClip,
+                            onRemoveExtraClip = onRemoveExtraClip,
                         )
                         else -> OutputDrawerContent(
                             options = options,

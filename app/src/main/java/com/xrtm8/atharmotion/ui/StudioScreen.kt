@@ -106,6 +106,11 @@ fun StudioScreen(
     onExportAthar: () -> Unit,
     onPickAudioTrack: () -> Unit,
     onClearAudioTrack: () -> Unit,
+    onAddExtraClip: () -> Unit = {},
+    onRemoveExtraClip: (Int) -> Unit = {},
+    onSendToAtharStudio: () -> Unit = {},
+    onDetachAtharOverlay: () -> Unit = {},
+    onSendSnapshotToAtharStudio: () -> Unit = {},
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
     onSelectDockTab: (Int) -> Unit,
@@ -156,6 +161,9 @@ fun StudioScreen(
     onImportRecent: (RecentExportItem) -> Unit,
     onDeleteRecent: (RecentExportItem) -> Unit,
     onOpenSavedProject: (SavedProjectEntry) -> Unit = {},
+    onRenameSavedProject: (String, String) -> Unit = { _, _ -> },
+    onDuplicateSavedProject: (String) -> Unit = {},
+    onDeleteSavedProject: (String) -> Unit = {},
     onRefreshRecents: () -> Unit,
     onDismissError: () -> Unit,
     onCheckUpdate: () -> Unit,
@@ -217,6 +225,9 @@ fun StudioScreen(
                 onImportRecent = onImportRecent,
                 onDeleteRecent = onDeleteRecent,
                 onOpenSavedProject = onOpenSavedProject,
+                onRenameSavedProject = onRenameSavedProject,
+                onDuplicateSavedProject = onDuplicateSavedProject,
+                onDeleteSavedProject = onDeleteSavedProject,
                 onDismissError = onDismissError,
             )
         } else {
@@ -443,6 +454,10 @@ fun StudioScreen(
                                 selectedTextLayerId = state.selectedTextLayerId,
                                 onSelectTextLayer = onSelectTextLayer,
                                 onMoveTextLayer = onMoveTextLayer,
+                                onDoubleTapTextLayer = { id ->
+                                    onSelectTextLayer(id)
+                                    onSelectDockTab(1)
+                                },
                                 onTapStage = {
                                     when {
                                         isCleanPreviewMode -> isCleanPreviewMode = false
@@ -580,13 +595,31 @@ fun StudioScreen(
                                 exit = fadeOut(),
                             ) {
                                 val ok = state.snapshotStatus == SnapshotStatus.SAVED
-                                Text(
-                                    text = if (ok) strings.snapshotSaved else strings.snapshotFailed,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (ok) palette.success else palette.danger,
-                                    fontWeight = FontWeight.Bold,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
-                                )
+                                ) {
+                                    Text(
+                                        text = if (ok) strings.snapshotSaved else strings.snapshotFailed,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (ok) palette.success else palette.danger,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    if (ok && state.lastSnapshotUri != null) {
+                                        Text(
+                                            text = if (strings.isArabic) "تصميم في أثر استوديو" else "Design in Athar Studio",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.accentInk,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(palette.accentSoft)
+                                                .clickable(onClick = onSendSnapshotToAtharStudio)
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
                             }
 
                             ExportStatusStrip(
@@ -666,6 +699,10 @@ fun StudioScreen(
                                     onExportBundle = onExportBundle,
                                     onSeekPreview = onSeekPreview,
                                     onSetImageDurationMs = onSetImageDurationMs,
+                                    onAddExtraClip = onAddExtraClip,
+                                    onRemoveExtraClip = onRemoveExtraClip,
+                                    onSendToAtharStudio = onSendToAtharStudio,
+                                    onDetachAtharOverlay = onDetachAtharOverlay,
                                     onClosePanel = onCloseDrawer,
                                 )
                             }
@@ -686,6 +723,8 @@ fun StudioScreen(
                                         state.options.codec != com.xrtm8.atharmotion.model.VideoCodecChoice.H264 ||
                                         state.options.targetFps != com.xrtm8.atharmotion.model.TargetFps.SOURCE ||
                                         state.options.kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE ||
+                                        state.options.atmosphereMask != com.xrtm8.atharmotion.model.AtmosphereMask.NONE ||
+                                        state.options.proceduralPattern != com.xrtm8.atharmotion.model.ProceduralPattern.NONE ||
                                         state.options.keepHdr
                                     ) add(3)
                                 }

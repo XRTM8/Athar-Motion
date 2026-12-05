@@ -11,6 +11,19 @@ enum class CinemaMaskMode(val labelEn: String, val labelAr: String) {
     VIGNETTE_OVAL("Oval Mask", "قناع بيضاوي"),
 }
 
+enum class KashidaMode(val labelEn: String, val labelAr: String) {
+    SMART("Smart", "ذكي"),
+    PRE_FINAL("Pre-Final", "قبل الأخير"),
+    TEETH("Teeth", "أسنان"),
+    ALL("All", "الكل"),
+}
+
+data class TextWordSpan(
+    val wordIndex: Int,
+    val colorArgb: Int,
+    val scaleFactor: Float = 1f,
+)
+
 enum class TextAnimationMode(val labelEn: String, val labelAr: String) {
     NONE("Static", "ثابت"),
     FADE("Fade", "تلاشي"),
@@ -35,6 +48,13 @@ data class VideoTextLayer(
     val startMs: Long = 0L,
     val endMs: Long? = null,
     val animationMode: TextAnimationMode = TextAnimationMode.NONE,
+    val balanceLines: Boolean = false,
+    val backdropAlpha: Float = 0f,
+    val backdropColorArgb: Int = 0xFF141418.toInt(),
+    val kashidaMode: KashidaMode = KashidaMode.SMART,
+    val lineHeightMult: Float = 1.15f,
+    val curveAmount: Float = 0f,
+    val spans: List<TextWordSpan> = emptyList(),
 ) {
     fun isVisibleAt(positionMs: Long): Boolean {
         if (positionMs < startMs) return false
@@ -51,6 +71,8 @@ data class SavedProjectEntry(
     val postFormat: PostFormat,
     val preset: EnhancementPreset,
     val textLayerCount: Int,
+    val isImageSource: Boolean = false,
+    val optionsSnapshotJson: String? = null,
 )
 
 object TextLayerJsonCodec {
@@ -75,6 +97,25 @@ object TextLayerJsonCodec {
                     put("startMs", layer.startMs)
                     layer.endMs?.let { put("endMs", it) }
                     put("animationMode", layer.animationMode.name)
+                    put("balanceLines", layer.balanceLines)
+                    put("backdropAlpha", layer.backdropAlpha.takeIf { it.isFinite() }?.toDouble() ?: 0.0)
+                    put("backdropColorArgb", layer.backdropColorArgb)
+                    put("kashidaMode", layer.kashidaMode.name)
+                    put("lineHeightMult", layer.lineHeightMult.takeIf { it.isFinite() }?.toDouble() ?: 1.15)
+                    put("curveAmount", layer.curveAmount.takeIf { it.isFinite() }?.toDouble() ?: 0.0)
+                    if (layer.spans.isNotEmpty()) {
+                        val sArr = JSONArray()
+                        layer.spans.forEach { sp ->
+                            sArr.put(
+                                JSONObject().apply {
+                                    put("wordIndex", sp.wordIndex)
+                                    put("colorArgb", sp.colorArgb)
+                                    put("scaleFactor", sp.scaleFactor.takeIf { it.isFinite() }?.toDouble() ?: 1.0)
+                                },
+                            )
+                        }
+                        put("spans", sArr)
+                    }
                 },
             )
         }
@@ -112,6 +153,24 @@ object TextLayerJsonCodec {
                     animationMode = obj.optString("animationMode", "").let { rawAnim ->
                         TextAnimationMode.entries.firstOrNull { it.name == rawAnim } ?: TextAnimationMode.NONE
                     },
+                    balanceLines = obj.optBoolean("balanceLines", false),
+                    backdropAlpha = obj.optDouble("backdropAlpha", 0.0).toFloat().coerceIn(0f, 1f),
+                    backdropColorArgb = obj.optInt("backdropColorArgb", 0xFF141418.toInt()),
+                    kashidaMode = obj.optString("kashidaMode", "").let { rawKm ->
+                        KashidaMode.entries.firstOrNull { it.name == rawKm } ?: KashidaMode.SMART
+                    },
+                    lineHeightMult = obj.optDouble("lineHeightMult", 1.15).toFloat().coerceIn(0.8f, 2.2f),
+                    curveAmount = obj.optDouble("curveAmount", 0.0).toFloat().coerceIn(-1f, 1f),
+                    spans = obj.optJSONArray("spans")?.let { sArr ->
+                        (0 until sArr.length()).mapNotNull { sIdx ->
+                            val so = sArr.optJSONObject(sIdx) ?: return@mapNotNull null
+                            TextWordSpan(
+                                wordIndex = so.optInt("wordIndex", 0).coerceAtLeast(0),
+                                colorArgb = so.optInt("colorArgb", 0xFFF5C542.toInt()),
+                                scaleFactor = so.optDouble("scaleFactor", 1.0).toFloat().coerceIn(0.7f, 1.8f),
+                            )
+                        }
+                    }.orEmpty(),
                 )
             }
         }.getOrDefault(emptyList())

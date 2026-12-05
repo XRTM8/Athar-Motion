@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -44,6 +46,8 @@ internal fun AudioAndTrimDrawerContent(
     onClearAudioTrack: () -> Unit,
     onSeekPreview: (Long) -> Unit,
     onSetImageDurationMs: (Long) -> Unit = {},
+    onAddExtraClip: () -> Unit = {},
+    onRemoveExtraClip: (Int) -> Unit = {},
 ) {
     val palette = LocalStudioPalette.current
 
@@ -184,6 +188,46 @@ internal fun AudioAndTrimDrawerContent(
                 onCheckedChange = { checked -> onUpdateOptions { it.copy(audioNormalize = checked) } },
                 colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
             )
+        }
+    }
+
+    OutlinedButton(
+        onClick = onAddExtraClip,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+        Text(
+            text = if (strings.isArabic) "دمج مقطع إضافي (فيديو / صورة)" else "Append Extra Clip (Video / Image)",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(start = 6.dp),
+        )
+    }
+
+    if (options.extraClips.isNotEmpty()) {
+        options.extraClips.forEachIndexed { idx, clip ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.elevated)
+                    .border(0.5.dp, palette.border, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = "${idx + 2}. \u2066${clip.name}\u2069 (${com.xrtm8.atharmotion.ui.components.formatMs(clip.durationMs)})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { onRemoveExtraClip(idx) }, modifier = Modifier.size(26.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Remove clip", tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                }
+            }
         }
     }
 }

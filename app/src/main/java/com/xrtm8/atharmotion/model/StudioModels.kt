@@ -123,11 +123,30 @@ sealed interface AppError {
 
 class LocalizedExportException(val appError: AppError, message: String) : IllegalStateException(message)
 
+enum class AtmosphereMask(val assetName: String?, val labelEn: String, val labelAr: String) {
+    NONE(null, "None", "بدون"),
+    OLIVE("mask_olive_dappled.webp", "Olive Shade", "ظل زيتون"),
+    PALM("mask_palm_canopy.webp", "Palm Shade", "ظل نخيل"),
+    SUNSET("mask_sunset_leak.webp", "Sunset Leak", "ضوء غروب"),
+    PRISM("mask_prism_caustic.webp", "Prism", "انكسار ضوئي"),
+    INCENSE("mask_smoke_incense.webp", "Incense", "دخان بخور"),
+    MIST("mask_smoke_ambient_mist.webp", "Mist", "ضباب ناعم"),
+    HALO("mask_smoke_halo.webp", "Smoke Halo", "هالة دخان"),
+}
+
 enum class KenBurnsMode(val labelEn: String, val labelAr: String) {
     NONE("Static", "ثابت"),
     ZOOM_IN("Zoom In", "تقريب بطيء"),
     ZOOM_OUT("Zoom Out", "تبعيد بطيء"),
     PAN_LEFT("Pan", "تحريك أفقي"),
+}
+
+enum class ProceduralPattern(val labelEn: String, val labelAr: String) {
+    NONE("None", "بدون"),
+    GRID("Grid", "شبكة"),
+    DOTS("Dots", "نقاط"),
+    FRAME_BORDER("Editorial Frame", "إطار تحريري"),
+    ISLAMIC_STAR("Geometric Star", "نجمة هندسية"),
 }
 
 data class VideoMetadata(
@@ -215,6 +234,9 @@ data class ExportOptions(
     val glitchStrength: Float = 0f,
     val flutedGlassStrength: Float = 0f,
     val splitToneWarmth: Float = 0f,
+    val shadowWarmth: Float = 0f,
+    val midtoneTint: Float = 0f,
+    val highlightWarmth: Float = 0f,
     val gradientScrimStrength: Float = 0f,
     val cinemaMaskMode: CinemaMaskMode = CinemaMaskMode.NONE,
     val textLayers: List<VideoTextLayer> = emptyList(),
@@ -240,6 +262,11 @@ data class ExportOptions(
     val trimEndMs: Long? = null,
     val playbackSpeed: Float = 1.0f,
     val kenBurnsMode: KenBurnsMode = KenBurnsMode.NONE,
+    val atmosphereMask: AtmosphereMask = AtmosphereMask.NONE,
+    val atmosphereMaskOpacity: Float = 0.70f,
+    val proceduralPattern: ProceduralPattern = ProceduralPattern.NONE,
+    val proceduralPatternAlpha: Float = 0.25f,
+    val extraClips: List<VideoMetadata> = emptyList(),
 ) {
     fun withCustomPreset(custom: CustomPreset): ExportOptions = copy(
         preset = EnhancementPreset.CUSTOM,
@@ -520,6 +547,11 @@ data class ExportPlan(
     val playbackSpeed: Float = 1.0f,
     val textLayers: List<VideoTextLayer> = emptyList(),
     val kenBurnsMode: KenBurnsMode = KenBurnsMode.NONE,
+    val atmosphereMask: AtmosphereMask = AtmosphereMask.NONE,
+    val atmosphereMaskOpacity: Float = 0.70f,
+    val proceduralPattern: ProceduralPattern = ProceduralPattern.NONE,
+    val proceduralPatternAlpha: Float = 0.25f,
+    val extraClips: List<VideoMetadata> = emptyList(),
 ) {
     val estimatedBytes: Long
         get() = ((bitrateBps.toLong() + if (muteAudio) 0L else audioBitrateBps.toLong()) * effectiveDurationMs) / 8_000L
@@ -587,11 +619,13 @@ object ExportPlanCalculator {
             rawEnd.coerceIn((trimStart + 500L).coerceAtMost(source.durationMs), source.durationMs)
         }
         val speed = if (source.isImageSource) 1.0f else options.playbackSpeed.coerceIn(0.5f, 2.0f)
-        val effectiveDuration = if (source.isImageSource) {
+        val mainEffectiveDuration = if (source.isImageSource) {
             trimEnd.coerceAtLeast(1_000L)
         } else {
             ((trimEnd - trimStart) / speed.toDouble()).roundToLong().coerceAtLeast(1L)
         }
+        val extraDurationMs = options.extraClips.sumOf { it.durationMs.coerceAtLeast(1_000L) }
+        val effectiveDuration = (mainEffectiveDuration + extraDurationMs).coerceAtLeast(1L)
 
         val requestedFps = options.targetFps.fps
         val effectiveTargetFps = if (requestedFps != null && source.frameRate > requestedFps + 1.0) {
@@ -654,6 +688,11 @@ object ExportPlanCalculator {
             playbackSpeed = speed,
             textLayers = options.textLayers,
             kenBurnsMode = options.kenBurnsMode,
+            atmosphereMask = options.atmosphereMask,
+            atmosphereMaskOpacity = options.atmosphereMaskOpacity.coerceIn(0.1f, 1.0f),
+            proceduralPattern = options.proceduralPattern,
+            proceduralPatternAlpha = options.proceduralPatternAlpha.coerceIn(0.05f, 1.0f),
+            extraClips = options.extraClips,
         )
 
         val requiredBytes = (plan.estimatedBytes * 1.6).toLong() + 32L * 1024L * 1024L

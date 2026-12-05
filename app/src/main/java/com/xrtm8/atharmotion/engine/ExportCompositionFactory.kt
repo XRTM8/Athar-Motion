@@ -82,15 +82,33 @@ object ExportCompositionFactory {
             .setEffects(Effects(sourceAudioProcessors, videoEffects))
             .build()
 
-        val primaryTracks = if (removeVideoAudio || !source.hasAudio) {
+        val primaryTracks = if (removeVideoAudio || (!source.hasAudio && plan.extraClips.none { it.hasAudio })) {
             setOf(C.TRACK_TYPE_VIDEO)
         } else {
             setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
         }
+        val primarySequenceBuilder = EditedMediaItemSequence.Builder(primaryTracks)
+            .addItem(editedItem)
+        plan.extraClips.forEach { extra ->
+            val extraMediaBuilder = MediaItem.Builder().setUri(extra.uriString.toUri())
+            if (extra.isImageSource) {
+                extraMediaBuilder.setImageDurationMs(extra.durationMs.coerceAtLeast(1_000L))
+            }
+            val extraRemoveAudio = extra.isImageSource || plan.muteAudio || plan.replaceOriginalAudio
+            val extraEdited = EditedMediaItem.Builder(extraMediaBuilder.build())
+                .setRemoveAudio(extraRemoveAudio)
+                .apply {
+                    if (extra.isImageSource) {
+                        setFrameRate(plan.targetFps ?: 30)
+                        setDurationUs(extra.durationMs.coerceAtLeast(1_000L) * 1_000L)
+                    }
+                }
+                .setEffects(Effects(emptyList(), baseEffects))
+                .build()
+            primarySequenceBuilder.addItem(extraEdited)
+        }
         val sequences = mutableListOf(
-            EditedMediaItemSequence.Builder(primaryTracks)
-                .addItem(editedItem)
-                .build(),
+            primarySequenceBuilder.build(),
         )
 
         val addedAudioUri = plan.addedAudioUriString
