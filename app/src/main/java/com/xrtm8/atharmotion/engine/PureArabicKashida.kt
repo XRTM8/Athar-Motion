@@ -157,8 +157,7 @@ object PureArabicKashida {
     fun balanceArabicBlock(text: String, paint: Paint? = null): String {
         val lines = text.split('\n')
         if (lines.size <= 1) return text
-        val cleanedLines = lines.map { it.replace(TATWEEL.toString(), "") }
-        val weights = cleanedLines.map { line ->
+        val weights = lines.map { line ->
             val measured = if (paint != null) runCatching { paint.measureText(line) }.getOrDefault(0f) else 0f
             if (measured > 0f) measured else computeAnatomicalWeight(line)
         }
@@ -174,7 +173,7 @@ object PureArabicKashida {
         }
         val maxPerLine = if (paint != null) 45 else 25
 
-        return cleanedLines.mapIndexed { i, line ->
+        return lines.mapIndexed { i, line ->
             val deficit = maxWeight - weights[i]
             if (deficit <= unitWeight * 0.5f || line.trim().isEmpty()) {
                 line

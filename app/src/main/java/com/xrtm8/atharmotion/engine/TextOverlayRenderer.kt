@@ -106,8 +106,33 @@ object TextOverlayRenderer {
                 .setLineSpacing(0f, lineSpacing)
                 .setIncludePad(false)
                 .build()
+            val strokeRichText: CharSequence = if (layer.spans.isEmpty()) {
+                shaped
+            } else {
+                val spannable = android.text.SpannableStringBuilder(shaped)
+                val words = shaped.split(Regex("\\s+"))
+                var cursor = 0
+                words.forEachIndexed { wIdx, w ->
+                    val start = shaped.indexOf(w, cursor)
+                    if (start >= 0) {
+                        val end = start + w.length
+                        cursor = end
+                        layer.spans.firstOrNull { it.wordIndex == wIdx }?.let { sp ->
+                            if (kotlin.math.abs(sp.scaleFactor - 1f) > 0.05f) {
+                                spannable.setSpan(
+                                    android.text.style.RelativeSizeSpan(sp.scaleFactor),
+                                    start,
+                                    end,
+                                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                                )
+                            }
+                        }
+                    }
+                }
+                spannable
+            }
             val strokeLayout = strokePaint?.let { sp ->
-                StaticLayout.Builder.obtain(shaped, 0, shaped.length, sp, maxTextW)
+                StaticLayout.Builder.obtain(strokeRichText, 0, strokeRichText.length, sp, maxTextW)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
                     .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
                     .setLineSpacing(0f, lineSpacing)

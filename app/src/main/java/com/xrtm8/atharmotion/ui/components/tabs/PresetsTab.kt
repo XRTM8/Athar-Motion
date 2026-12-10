@@ -248,36 +248,4 @@ internal fun PresetsDrawerContent(
             }
         }
     }
-
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = onExportAthar,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = if (strings.isArabic) "تصدير .athar" else "Export .athar",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.accentInk,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Button(
-            onClick = onSendToAtharStudio,
-            colors = ButtonDefaults.buttonColors(containerColor = palette.accentFill),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = if (strings.isArabic) "فتح في أثر استوديو" else "Open in Athar Studio",
-                style = MaterialTheme.typography.labelSmall,
-                color = StudioColors.PureWhite,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
 }

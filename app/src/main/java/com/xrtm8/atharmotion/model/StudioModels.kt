@@ -604,9 +604,19 @@ object ExportPlanCalculator {
         val effectiveSourceWidth = if (options.rotationDegrees % 180 != 0) source.displayHeight else source.displayWidth
         val effectiveSourceHeight = if (options.rotationDegrees % 180 != 0) source.displayWidth else source.displayHeight
 
+        val allow4k = capabilities.fourKBlockReason(options.platform) == FourKBlockReason.NONE
+        val effectiveResolution = if (options.resolution == OutputResolution.SOURCE &&
+            minOf(effectiveSourceWidth, effectiveSourceHeight) > 1080 &&
+            !allow4k
+        ) {
+            OutputResolution.FHD_1080P
+        } else {
+            options.resolution
+        }
+
         val (width, height) = targetDimensions(
             format = options.postFormat,
-            resolution = options.resolution,
+            resolution = effectiveResolution,
             sourceWidth = effectiveSourceWidth,
             sourceHeight = effectiveSourceHeight,
         )
@@ -635,10 +645,10 @@ object ExportPlanCalculator {
         }
         val outputFps = (effectiveTargetFps?.toDouble() ?: source.frameRate).coerceAtLeast(24.0)
 
-        val useHevc = options.codec == VideoCodecChoice.HEVC &&
-            capabilities.supportsHevcFor(options.resolution)
+        val useHevc = (options.codec == VideoCodecChoice.HEVC || (source.isHdr && options.keepHdr)) &&
+            capabilities.supportsHevcFor(effectiveResolution)
         val bitrate = computeBitrate(
-            resolution = options.resolution,
+            resolution = effectiveResolution,
             quality = options.quality,
             hevc = useHevc,
             source = source,
@@ -660,9 +670,10 @@ object ExportPlanCalculator {
             null
         }
 
+        val hasExtraAudio = options.extraClips.any { it.hasAudio }
         val hasAddedAudio = !options.muteAudio && !options.addedAudioUriString.isNullOrBlank()
-        val keepSourceAudio = !options.muteAudio && source.hasAudio && !(hasAddedAudio && options.replaceOriginalAudio)
-        val muteAllAudio = options.muteAudio || (!source.hasAudio && !hasAddedAudio)
+        val keepSourceAudio = !options.muteAudio && (source.hasAudio || hasExtraAudio) && !(hasAddedAudio && options.replaceOriginalAudio)
+        val muteAllAudio = options.muteAudio || (!source.hasAudio && !hasExtraAudio && !hasAddedAudio)
         val plan = ExportPlan(
             targetWidth = width,
             targetHeight = height,

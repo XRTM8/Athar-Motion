@@ -3,6 +3,7 @@ package com.xrtm8.atharmotion.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -293,7 +294,12 @@ fun BatchQueueBottomSheet(
                     }
                     Text(strings.batchQueue, style = MaterialTheme.typography.titleMedium)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .horizontalScroll(rememberScrollState()),
+                ) {
                     if (hasFailedOrCancelled && !isBatchRunning) {
                         Box(
                             modifier = Modifier
@@ -420,7 +426,7 @@ fun BatchQueueBottomSheet(
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {
                                 Text(
-                                    text = item.postFormatOverride?.aspectLabel ?: "Auto",
+                                    text = item.postFormatOverride?.aspectLabel ?: if (strings.isArabic) "تلقائي" else "Auto",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = accentText,
                                     fontWeight = FontWeight.Bold,

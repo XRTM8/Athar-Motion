@@ -782,9 +782,20 @@ fun UpscaleHomeScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
+                                        val projFmt = when (proj.postFormat) {
+                                            PostFormat.REEL -> strings.story
+                                            PostFormat.FEED -> strings.feed
+                                            PostFormat.STORY -> strings.story
+                                            PostFormat.LANDSCAPE -> strings.landscape
+                                            PostFormat.ORIGINAL -> strings.originalFormat
+                                        }
+                                        val projTextBadge = if (proj.textLayerCount > 0) {
+                                            if (strings.isArabic) " · ${proj.textLayerCount} نص" else " · ${proj.textLayerCount}T"
+                                        } else {
+                                            ""
+                                        }
                                         Text(
-                                            text = "${proj.postFormat.name} · ${strings.presetLabel(proj.preset)}" +
-                                                if (proj.textLayerCount > 0) " · T×${proj.textLayerCount}" else "",
+                                            text = "$projFmt · ${strings.presetLabel(proj.preset)}$projTextBadge",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.textSecondary,
                                             maxLines = 1,
@@ -798,19 +809,34 @@ fun UpscaleHomeScreen(
                                         },
                                         modifier = Modifier.size(28.dp),
                                     ) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Rename", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Rounded.Edit,
+                                            contentDescription = if (strings.isArabic) "إعادة تسمية" else "Rename",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
                                     IconButton(
                                         onClick = { onDuplicateSavedProject(proj.id) },
                                         modifier = Modifier.size(28.dp),
                                     ) {
-                                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Rounded.ContentCopy,
+                                            contentDescription = if (strings.isArabic) "تكرار" else "Duplicate",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
                                     IconButton(
                                         onClick = { onDeleteSavedProject(proj.id) },
                                         modifier = Modifier.size(28.dp),
                                     ) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = palette.danger, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = if (strings.isArabic) "حذف" else "Delete",
+                                            tint = palette.danger,
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
                                 }
                             }
@@ -841,6 +867,7 @@ fun UpscaleHomeScreen(
                 },
                 confirmButton = {
                     TextButton(
+                        enabled = renameDraft.trim().isNotEmpty(),
                         onClick = {
                             onRenameSavedProject(target.id, renameDraft)
                             renamingProject = null
@@ -948,8 +975,13 @@ private fun SavedProjectThumbCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        val textBadge = if (project.textLayerCount > 0) {
+            if (strings.isArabic) " · ${project.textLayerCount} نص" else " · ${project.textLayerCount}T"
+        } else {
+            ""
+        }
         Text(
-            text = if (project.textLayerCount > 0) "$fmtLabel · ${project.textLayerCount}T" else fmtLabel,
+            text = "$fmtLabel$textBadge",
             color = palette.textSecondary,
             fontSize = 10.sp,
             maxLines = 1,

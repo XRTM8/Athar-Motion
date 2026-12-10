@@ -26,6 +26,7 @@ internal class UpdateController(
     private val downloadCancelled = AtomicBoolean(false)
     private val checkInFlight = AtomicBoolean(false)
     private var downloadJob: Job? = null
+    private var lastAvailableInfo: com.xrtm8.atharmotion.engine.ReleaseUpdateInfo? = null
 
     fun checkForUpdates(manual: Boolean = true) {
         if (!BuildConfig.ENABLE_SELF_UPDATE) return
@@ -78,11 +79,14 @@ internal class UpdateController(
     }
 
     fun startUpdateDownload() {
-        val available = uiState.value.updateStatus as? UpdateStatus.Available ?: return
+        val availableInfo = (uiState.value.updateStatus as? UpdateStatus.Available)?.info
+            ?: lastAvailableInfo.takeIf { uiState.value.updateStatus is UpdateStatus.Error }
+            ?: return
+        lastAvailableInfo = availableInfo
         downloadCancelled.set(false)
         uiState.update {
             it.copy(
-                updateStatus = UpdateStatus.Downloading(available.info, 0f),
+                updateStatus = UpdateStatus.Downloading(availableInfo, 0f),
                 updateBannerVisible = true,
             )
         }
@@ -91,12 +95,12 @@ internal class UpdateController(
             val result = withContext(Dispatchers.IO) {
                 AppUpdater.downloadAndVerify(
                     context = app,
-                    info = available.info,
+                    info = availableInfo,
                     isCancelled = { downloadCancelled.get() },
                 ) { progress ->
                     uiState.update { state ->
                         if (state.updateStatus is UpdateStatus.Downloading) {
-                            state.copy(updateStatus = UpdateStatus.Downloading(available.info, progress))
+                            state.copy(updateStatus = UpdateStatus.Downloading(availableInfo, progress))
                         } else {
                             state
                         }
@@ -106,13 +110,13 @@ internal class UpdateController(
             result.onSuccess { apkFile ->
                 uiState.update {
                     it.copy(
-                        updateStatus = UpdateStatus.ReadyToInstall(available.info, apkFile),
+                        updateStatus = UpdateStatus.ReadyToInstall(availableInfo, apkFile),
                         updateBannerVisible = true,
                     )
                 }
             }.onFailure { error ->
                 if (downloadCancelled.get()) {
-                    uiState.update { it.copy(updateStatus = UpdateStatus.Available(available.info), updateBannerVisible = false) }
+                    uiState.update { it.copy(updateStatus = UpdateStatus.Available(availableInfo), updateBannerVisible = false) }
                 } else {
                     val isAr = uiState.value.language.isRtl
                     val fallback = if (isAr) "فشل التحقق من ملف التحديث." else "Update verification failed."

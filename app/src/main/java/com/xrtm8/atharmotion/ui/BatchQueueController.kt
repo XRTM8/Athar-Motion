@@ -31,6 +31,7 @@ internal class BatchQueueController(
         if (uris.isEmpty() || uiState.value.isLocked || uiState.value.isBatchRunning) return
         scope.launch {
             val added = withContext(Dispatchers.IO) {
+                ExportRepository.initFromPrefs(app)
                 uris.mapNotNull { uri ->
                     runCatching {
                         runCatching {
@@ -52,6 +53,7 @@ internal class BatchQueueController(
                     val existingUris = current.map { it.metadata.uriString }.toSet()
                     current + added.filterNot { it.metadata.uriString in existingUris }
                 }
+                uiState.update { it.copy(activeSheet = StudioSheet.BATCH) }
             }
         }
     }
@@ -136,6 +138,7 @@ internal class BatchQueueController(
                 cropOffsetXOverride = state.options.cropOffsetX,
                 cropOffsetYOverride = state.options.cropOffsetY,
                 rotationDegreesOverride = state.options.rotationDegrees,
+                presetOverride = state.options.preset,
             )
         }
         ExportRepository.updateBatchQueue(app) { current ->

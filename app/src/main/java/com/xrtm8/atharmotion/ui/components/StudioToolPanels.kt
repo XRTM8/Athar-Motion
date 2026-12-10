@@ -14,15 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -148,33 +146,9 @@ fun StudioConsoleDrawer(
                     fontWeight = FontWeight.Bold,
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(
-                        onClick = onUndo,
-                        enabled = canUndo,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Undo,
-                            contentDescription = strings.undoLabel,
-                            tint = if (canUndo) palette.textPrimary else palette.textMuted.copy(alpha = 0.35f),
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onRedo,
-                        enabled = canRedo,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Redo,
-                            contentDescription = strings.redoLabel,
-                            tint = if (canRedo) palette.textPrimary else palette.textMuted.copy(alpha = 0.35f),
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
                     if (selectedTab == 0) {
                         Box(
                             modifier = Modifier
@@ -207,7 +181,7 @@ fun StudioConsoleDrawer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 290.dp)
+                .height(248.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -268,6 +242,7 @@ fun StudioConsoleDrawer(
                             onSelectTextLayer = onSelectTextLayer,
                             onImportFont = onImportFont,
                             onUpdateOptions = onUpdateOptions,
+                            onDetachAtharOverlay = onDetachAtharOverlay,
                         )
                         2 -> AudioAndTrimDrawerContent(
                             options = options,

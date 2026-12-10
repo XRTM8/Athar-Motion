@@ -271,109 +271,6 @@ fun StudioScreen(
                                     onRedo = onRedo,
                                     onToggleSafeZones = onToggleSafeZones,
                                 )
-                                if (state.source != null) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 2.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(palette.glass)
-                                            .border(0.5.dp, palette.border, RoundedCornerShape(16.dp))
-                                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(palette.accentFill)
-                                                    .clickable(enabled = !state.isLocked) {
-                                                        onSelectDockTab(1)
-                                                    }
-                                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                                            ) {
-                                                Text(
-                                                    text = if (strings.isArabic) "+ نص" else "+ Text",
-                                                    color = StudioColors.PureWhite,
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                )
-                                            }
-                                            if (state.options.textLayers.isNotEmpty()) {
-                                                val activeIdx = state.options.textLayers.indexOfFirst { it.id == state.selectedTextLayerId }
-                                                    .let { if (it >= 0) it + 1 else 1 }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .background(palette.surface)
-                                                        .border(0.75.dp, palette.borderActive, RoundedCornerShape(10.dp))
-                                                        .clickable(enabled = !state.isLocked) {
-                                                            onSelectDockTab(1)
-                                                        }
-                                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                                ) {
-                                                    Text(
-                                                        text = if (strings.isArabic) "نص $activeIdx" else "Text $activeIdx",
-                                                        color = palette.textPrimary,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            if (state.options.textLayers.isNotEmpty()) {
-                                                IconButton(
-                                                    onClick = { showLayersDialog = true },
-                                                    enabled = !state.isLocked,
-                                                    modifier = Modifier.size(28.dp),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.FormatListBulleted,
-                                                        contentDescription = if (strings.isArabic) "إدارة الطبقات" else "Manage Layers",
-                                                        tint = palette.accentInk,
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
-                                                }
-                                            }
-                                            IconButton(
-                                                onClick = { onOpenSheet(StudioSheet.BATCH) },
-                                                enabled = !state.isLocked,
-                                                modifier = Modifier.size(28.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Layers,
-                                                    contentDescription = strings.batchQueue,
-                                                    tint = if (state.batchQueue.isNotEmpty()) palette.accentInk else palette.textSecondary,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = onPickVideo,
-                                                enabled = !state.isLocked,
-                                                modifier = Modifier.size(28.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Add,
-                                                    contentDescription = strings.replaceVideo,
-                                                    tint = palette.textSecondary,
-                                                    modifier = Modifier.size(17.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
 
@@ -401,23 +298,71 @@ fun StudioScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text(
-                                        text = "\u2066$fmtTxt · $outW×$outH\u2069",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(palette.surface)
-                                            .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                                    )
-                                    val fpsVal = state.options.targetFps.fps ?: meta?.frameRate?.toInt() ?: 30
-                                    Text(
-                                        text = "\u2066${fpsVal}fps\u2069",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textSecondary,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = "\u2066$fmtTxt · $outW×$outH\u2069",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(palette.surface)
+                                                .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                        val fpsVal = state.options.targetFps.fps ?: meta?.frameRate?.toInt() ?: 30
+                                        Text(
+                                            text = "\u2066${fpsVal}fps\u2069",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary,
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        if (state.options.textLayers.isNotEmpty()) {
+                                            IconButton(
+                                                onClick = { showLayersDialog = true },
+                                                enabled = !state.isLocked,
+                                                modifier = Modifier.size(26.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.FormatListBulleted,
+                                                    contentDescription = if (strings.isArabic) "إدارة الطبقات" else "Manage Layers",
+                                                    tint = palette.accentInk,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { onOpenSheet(StudioSheet.BATCH) },
+                                            enabled = !state.isLocked,
+                                            modifier = Modifier.size(26.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Layers,
+                                                contentDescription = strings.batchQueue,
+                                                tint = if (state.batchQueue.isNotEmpty()) palette.accentInk else palette.textSecondary,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = onPickVideo,
+                                            enabled = !state.isLocked,
+                                            modifier = Modifier.size(26.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Add,
+                                                contentDescription = strings.replaceVideo,
+                                                tint = palette.textSecondary,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -606,7 +551,14 @@ fun StudioScreen(
                                         color = if (ok) palette.success else palette.danger,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    if (ok && state.lastSnapshotUri != null) {
+                                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                                    val hasAtharStudio = remember(ctx) {
+                                        runCatching {
+                                            ctx.packageManager.getPackageInfo("app.xrtm8.athar", 0)
+                                            true
+                                        }.getOrDefault(false)
+                                    }
+                                    if (ok && state.lastSnapshotUri != null && hasAtharStudio) {
                                         Text(
                                             text = if (strings.isArabic) "تصميم في أثر استوديو" else "Design in Athar Studio",
                                             style = MaterialTheme.typography.labelSmall,

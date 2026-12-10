@@ -282,13 +282,16 @@ fun TrimWaveformTimeline(
                         .clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))
                         .background(accentFill)
                         .pointerInput(totalMs, trackWidthPx) {
+                            var accMs = 0f
                             detectHorizontalDragGestures(
+                                onDragStart = { accMs = draftStartMs.toFloat() },
                                 onDragEnd = { onCommitTrim(draftStartMs, draftEndMs) },
                                 onDragCancel = { onCommitTrim(draftStartMs, draftEndMs) },
                             ) { change, dragAmount ->
                                 change.consume()
-                                val deltaMs = ((dragAmount / trackWidthPx) * totalMs).toLong()
-                                val nextStart = (draftStartMs + deltaMs).coerceIn(0L, (draftEndMs - 500L).coerceAtLeast(0L))
+                                accMs = (accMs + (dragAmount / trackWidthPx) * totalMs)
+                                    .coerceIn(0f, (draftEndMs - 500L).coerceAtLeast(0L).toFloat())
+                                val nextStart = accMs.roundToInt().toLong()
                                 draftStartMs = nextStart
                                 onSeekPreview(nextStart)
                             }
@@ -318,13 +321,16 @@ fun TrimWaveformTimeline(
                         .clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp))
                         .background(accentFill)
                         .pointerInput(totalMs, trackWidthPx) {
+                            var accMs = 0f
                             detectHorizontalDragGestures(
+                                onDragStart = { accMs = draftEndMs.toFloat() },
                                 onDragEnd = { onCommitTrim(draftStartMs, draftEndMs) },
                                 onDragCancel = { onCommitTrim(draftStartMs, draftEndMs) },
                             ) { change, dragAmount ->
                                 change.consume()
-                                val deltaMs = ((dragAmount / trackWidthPx) * totalMs).toLong()
-                                val nextEnd = (draftEndMs + deltaMs).coerceIn((draftStartMs + 500L).coerceAtMost(totalMs), totalMs)
+                                accMs = (accMs + (dragAmount / trackWidthPx) * totalMs)
+                                    .coerceIn((draftStartMs + 500L).coerceAtMost(totalMs).toFloat(), totalMs.toFloat())
+                                val nextEnd = accMs.roundToInt().toLong()
                                 draftEndMs = nextEnd
                                 onSeekPreview(nextEnd)
                             }

@@ -39,7 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +77,7 @@ fun SettingsInfoSheet(
 ) {
     val palette = LocalStudioPalette.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var cacheBytes by remember { mutableLongStateOf(0L) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -225,8 +228,13 @@ fun SettingsInfoSheet(
 
                 OutlinedButton(
                     onClick = {
-                        cacheBytes = onClearCache()
-                        Toast.makeText(context, strings.cacheClearedMsg, Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            val remaining = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                onClearCache()
+                            }
+                            cacheBytes = remaining
+                            Toast.makeText(context, strings.cacheClearedMsg, Toast.LENGTH_SHORT).show()
+                        }
                     },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier

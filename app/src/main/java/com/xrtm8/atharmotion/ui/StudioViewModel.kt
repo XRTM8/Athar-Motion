@@ -153,6 +153,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val optionsLock = Any()
     private val pendingExternalAthar = AtomicBoolean(false)
     private var snapshotStatusJob: kotlinx.coroutines.Job? = null
+    private var activeSavedProjectId: String? = null
 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
@@ -567,7 +568,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val updatedProjects = state.source?.let { src ->
             val snapshot = prefs.encodeOptionsSnapshot(updated)
             val existing = state.savedProjects
-            val idx = existing.indexOfFirst { it.uriString == src.uriString }
+            val idx = activeSavedProjectId?.let { aid -> existing.indexOfFirst { it.id == aid } }
+                ?.takeIf { it >= 0 }
+                ?: existing.indexOfFirst { it.uriString == src.uriString }
             if (idx >= 0) {
                 existing.mapIndexed { i, entry ->
                     if (i == idx) {
@@ -588,9 +591,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
         } ?: state.savedProjects
         _uiState.update {
+            val validSelectedTextId = it.selectedTextLayerId?.takeIf { id ->
+                updated.textLayers.any { layer -> layer.id == id }
+            }
             it.copy(
                 options = updated,
                 savedProjects = updatedProjects,
+                selectedTextLayerId = validSelectedTextId,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
             )
@@ -806,7 +813,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }.onFailure { err ->
                 val isAr = _uiState.value.language.isRtl
                 val fallback = if (isAr) "تعذر استيراد الخط." else "Unable to import font."
-                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: fallback)) }
+                _uiState.update { it.copy(isImporting = false, error = AppError.GenericFailure(err.message ?: fallback)) }
             }
         }
     }
@@ -822,7 +829,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             res.onFailure { err ->
                 val isAr = _uiState.value.language.isRtl
                 val fallback = if (isAr) "فشل تصدير ملف .athar." else "Failed to export .athar."
-                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: fallback)) }
+                _uiState.update { it.copy(isImporting = false, error = AppError.GenericFailure(err.message ?: fallback)) }
             }
         }
     }
@@ -888,6 +895,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 state.copy(
                     source = null,
+                    isImporting = true,
                     options = resetOpts,
                     selectedTextLayerId = null,
                     currentScreen = AppScreen.HOME,
@@ -936,12 +944,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update {
                         it.copy(
                             source = imageSourceMeta ?: it.source,
+                            isImporting = false,
                             currentScreen = if (imageSourceMeta != null) AppScreen.STUDIO else it.currentScreen,
                             isDrawerOpen = imageSourceMeta != null,
                             activeDockTab = if (imageSourceMeta != null) 0 else it.activeDockTab,
                             selectedTextLayerId = updated.textLayers.firstOrNull()?.id,
                             canUndo = false,
                             canRedo = false,
+                        )
+                    }
+                    imageSourceMeta?.let { imgMeta ->
+                        prefs.saveProjectSession(
+                            SavedProjectSession(
+                                uriString = imgMeta.uriString,
+                                trimStartMs = 0L,
+                                trimEndMs = imgMeta.durationMs,
+                                cropOffsetX = updated.cropOffsetX,
+                                cropOffsetY = updated.cropOffsetY,
+                                rotationDegrees = updated.rotationDegrees,
+                            ),
                         )
                     }
                 } else {
@@ -962,21 +983,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 val isAr = _uiState.value.language.isRtl
                 val fallback = if (isAr) "ملف .athar غير صالح." else "Invalid .athar file."
-                _uiState.update { it.copy(error = AppError.GenericFailure(err.message ?: fallback)) }
+                _uiState.update { it.copy(isImporting = false, error = AppError.GenericFailure(err.message ?: fallback)) }
             }
         }
     }
 
     fun setImageDurationMs(durationMs: Long) {
+        val state = _uiState.value
+        if (state.isLocked) return
+        val src = state.source ?: return
+        if (!src.isImageSource) return
         val clamped = durationMs.coerceIn(1_000L, 60_000L)
-        _uiState.update { state ->
-            val src = state.source ?: return@update state
-            if (!src.isImageSource) return@update state
-            val updatedSrc = src.copy(durationMs = clamped)
-            val updatedOpts = state.options.copy(trimStartMs = 0L, trimEndMs = clamped)
-            prefs.saveOptions(updatedOpts)
-            state.copy(source = updatedSrc, options = updatedOpts)
-        }
+        _uiState.update { it.copy(source = src.copy(durationMs = clamped)) }
+        updateOptions { it.copy(trimStartMs = 0L, trimEndMs = clamped) }
     }
 
     fun importImage(
@@ -991,12 +1010,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
+                    val persistable = uri.scheme == "file" || runCatching {
+                        app.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                        true
+                    }.getOrDefault(false)
                     val caps = MediaInspector.inspectDeviceCapabilities(app)
                     val meta = MediaInspector.inspectImageUri(app, uri, initialDurationMs).getOrThrow()
-                    caps to meta
+                    Triple(caps, meta, persistable)
                 }
             }
-            result.onSuccess { (caps, meta) ->
+            result.onSuccess { (caps, meta, persistable) ->
                 ExportRepository.resetIfTerminal()
                 synchronized(optionsLock) {
                     undoStack.clear()
@@ -1016,26 +1042,57 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         cinemaMaskMode = com.xrtm8.atharmotion.model.CinemaMaskMode.NONE,
                         gradientScrimStrength = 0f,
                         textLayers = emptyList(),
+                        extraClips = emptyList(),
+                        atharOverlayPath = null,
+                        atharProjectTitle = null,
+                        atharOverlayEnabled = false,
                         addedAudioUriString = null,
                         addedAudioName = null,
                         addedAudioStartMs = 0L,
                         replaceOriginalAudio = false,
                     )).normalizedForPlatform(caps)
                     prefs.saveOptions(nextOptions)
-                    val entry = SavedProjectEntry(
-                        id = meta.uriString,
-                        title = meta.name,
-                        uriString = meta.uriString,
-                        updatedAtMs = System.currentTimeMillis(),
-                        postFormat = nextOptions.postFormat,
-                        preset = nextOptions.preset,
-                        textLayerCount = nextOptions.textLayers.size,
-                        isImageSource = true,
-                        optionsSnapshotJson = prefs.encodeOptionsSnapshot(nextOptions),
-                    )
-                    val updatedProjects = (listOf(entry) + state.savedProjects.filterNot { it.uriString == meta.uriString })
-                        .take(8)
-                        .also { prefs.saveSavedProjects(it) }
+                    if (persistable) {
+                        prefs.saveProjectSession(
+                            SavedProjectSession(
+                                uriString = meta.uriString,
+                                trimStartMs = 0L,
+                                trimEndMs = meta.durationMs,
+                                cropOffsetX = nextOptions.cropOffsetX,
+                                cropOffsetY = nextOptions.cropOffsetY,
+                                rotationDegrees = nextOptions.rotationDegrees,
+                            ),
+                        )
+                    } else {
+                        prefs.saveProjectSession(null)
+                    }
+                    val updatedProjects = if (persistable) {
+                        val targetId = if (restoredOptions != null) activeSavedProjectId else null
+                        val existingEntry = targetId?.let { id -> state.savedProjects.firstOrNull { it.id == id } }
+                        val entry = SavedProjectEntry(
+                            id = existingEntry?.id ?: java.util.UUID.randomUUID().toString(),
+                            title = existingEntry?.title ?: meta.name,
+                            uriString = meta.uriString,
+                            updatedAtMs = System.currentTimeMillis(),
+                            postFormat = nextOptions.postFormat,
+                            preset = nextOptions.preset,
+                            textLayerCount = nextOptions.textLayers.size,
+                            isImageSource = true,
+                            optionsSnapshotJson = prefs.encodeOptionsSnapshot(nextOptions),
+                        )
+                        activeSavedProjectId = entry.id
+                        val remaining = if (existingEntry != null) {
+                            state.savedProjects.filterNot { it.id == existingEntry.id }
+                        } else {
+                            state.savedProjects
+                        }
+                        (listOf(entry) + remaining)
+                            .take(24)
+                            .also { prefs.saveSavedProjects(it) }
+                    } else {
+                        activeSavedProjectId = null
+                        state.savedProjects
+                    }
                     syncShaderParams(nextOptions, state.splitCompareEnabled, state.splitPosition, false, false, state.simulateCompression)
                     state.copy(
                         source = meta,
@@ -1068,6 +1125,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openSavedProject(entry: SavedProjectEntry) {
         if (_uiState.value.isLocked) return
+        activeSavedProjectId = entry.id
         val restored = prefs.decodeOptionsSnapshot(entry.optionsSnapshotJson, _uiState.value.options)
         if (entry.isImageSource) {
             importImage(
@@ -1173,6 +1231,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         cinemaMaskMode = com.xrtm8.atharmotion.model.CinemaMaskMode.NONE,
                         gradientScrimStrength = 0f,
                         textLayers = emptyList(),
+                        extraClips = emptyList(),
+                        atharOverlayPath = null,
+                        atharProjectTitle = null,
+                        atharOverlayEnabled = false,
                         addedAudioUriString = null,
                         addedAudioName = null,
                         addedAudioStartMs = 0L,
@@ -1201,9 +1263,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         prefs.saveProjectSession(null)
                     }
                     val updatedProjects = if (persistable) {
+                        val targetId = if (restoredOptions != null) activeSavedProjectId else null
+                        val existingEntry = targetId?.let { id -> state.savedProjects.firstOrNull { it.id == id } }
                         val entry = SavedProjectEntry(
-                            id = meta.uriString,
-                            title = meta.name,
+                            id = existingEntry?.id ?: java.util.UUID.randomUUID().toString(),
+                            title = existingEntry?.title ?: meta.name,
                             uriString = meta.uriString,
                             updatedAtMs = System.currentTimeMillis(),
                             postFormat = nextOptions.postFormat,
@@ -1212,10 +1276,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             isImageSource = false,
                             optionsSnapshotJson = prefs.encodeOptionsSnapshot(nextOptions),
                         )
-                        (listOf(entry) + state.savedProjects.filterNot { it.uriString == meta.uriString }).take(8).also {
+                        activeSavedProjectId = entry.id
+                        val remaining = if (existingEntry != null) {
+                            state.savedProjects.filterNot { it.id == existingEntry.id }
+                        } else {
+                            state.savedProjects
+                        }
+                        (listOf(entry) + remaining).take(24).also {
                             prefs.saveSavedProjects(it)
                         }
                     } else {
+                        activeSavedProjectId = null
                         state.savedProjects
                     }
                     syncShaderParams(nextOptions, state.splitCompareEnabled, state.splitPosition, false, false, state.simulateCompression)

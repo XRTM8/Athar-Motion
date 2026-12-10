@@ -258,7 +258,9 @@ fun VideoPreviewStage(
     var textClockMs by remember(previewUri) { mutableLongStateOf(0L) }
 
     val hasTimedTextLayers = remember(options.textLayers) {
-        options.textLayers.any { it.startMs > 0L || it.endMs != null }
+        options.textLayers.any {
+            it.startMs > 0L || it.endMs != null || it.animationMode != com.xrtm8.atharmotion.model.TextAnimationMode.NONE
+        }
     }
     LaunchedEffect(exoPlayer, isPlaying, previewUri, hasTimedTextLayers) {
         while (previewUri != null && hasTimedTextLayers) {
@@ -308,7 +310,10 @@ fun VideoPreviewStage(
                 if (!latestAddedAudioUri.isNullOrBlank() && !latestShowResult) {
                     addedAudioPlayer.playWhenReady = playing
                     if (playing) {
-                        addedAudioPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
+                        val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        val audioDur = addedAudioPlayer.duration
+                        val wrappedPos = if (audioDur > 0L) pos % audioDur else pos
+                        addedAudioPlayer.seekTo(wrappedPos)
                         addedAudioPlayer.play()
                     } else {
                         addedAudioPlayer.pause()
@@ -413,7 +418,8 @@ fun VideoPreviewStage(
         val kbMode = if (showResultPreview) com.xrtm8.atharmotion.model.KenBurnsMode.NONE else options.kenBurnsMode
         val atmMask = if (showResultPreview) com.xrtm8.atharmotion.model.AtmosphereMask.NONE else options.atmosphereMask
         val procPattern = if (showResultPreview) com.xrtm8.atharmotion.model.ProceduralPattern.NONE else options.proceduralPattern
-        val effDur = (options.trimEndMs ?: metadata?.durationMs ?: 5_000L) - options.trimStartMs
+        val rawEffDur = (options.trimEndMs ?: metadata?.durationMs ?: 5_000L) - options.trimStartMs
+        val effDur = (rawEffDur / options.playbackSpeed.coerceIn(0.5f, 2.0f)).toLong().coerceAtLeast(1_000L)
         val effectsKey = listOf(
             cropRect,
             if (showResultPreview) 0 else options.rotationDegrees,
@@ -578,7 +584,7 @@ fun VideoPreviewStage(
                 onShareRecent = onShareRecent,
             )
         } else {
-            val resizeMode = if (!showResultPreview && options.framing == FramingMode.COVER) {
+            val resizeMode = if (!showResultPreview && options.framing == FramingMode.COVER && cropRect == null) {
                 AspectRatioFrameLayout.RESIZE_MODE_ZOOM
             } else {
                 AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -669,6 +675,27 @@ fun VideoPreviewStage(
                                         ViewGroup.LayoutParams.MATCH_PARENT,
                                     )
                                     player = exoPlayer
+                                    var lastSurfaceW = 0
+                                    var lastSurfaceH = 0
+                                    addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
+                                        val tv = (v as? PlayerView)?.videoSurfaceView as? android.view.TextureView ?: return@addOnLayoutChangeListener
+                                        val w = right - left
+                                        val h = bottom - top
+                                        if (w > 0 && h > 0 && (w != lastSurfaceW || h != lastSurfaceH)) {
+                                            lastSurfaceW = w
+                                            lastSurfaceH = h
+                                            v.post {
+                                                val tvW = tv.width.takeIf { it > 0 } ?: w
+                                                val tvH = tv.height.takeIf { it > 0 } ?: h
+                                                tv.surfaceTexture?.setDefaultBufferSize(tvW, tvH)
+                                                exoPlayer.clearVideoTextureView(tv)
+                                                exoPlayer.setVideoTextureView(tv)
+                                                if (!exoPlayer.isPlaying && exoPlayer.playbackState == Player.STATE_READY) {
+                                                    exoPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
+                                                }
+                                            }
+                                        }
+                                    }
                                     playerViewRef = this
                                 }
                             },

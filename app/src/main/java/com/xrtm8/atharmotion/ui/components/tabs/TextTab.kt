@@ -35,6 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,14 +74,13 @@ internal fun TextLayersDrawerContent(
     onSelectTextLayer: (String?) -> Unit,
     onImportFont: () -> Unit,
     onUpdateOptions: ((ExportOptions) -> ExportOptions) -> Unit,
+    onDetachAtharOverlay: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val palette = LocalStudioPalette.current
     val layers = options.textLayers
     val activeLayer = layers.firstOrNull { it.id == selectedTextLayerId } ?: layers.firstOrNull()
-    val fonts = remember(layers.size, activeLayer?.fontKey) {
-        VideoFontManager.listAvailableFonts(context)
-    }
+    val fonts = VideoFontManager.listAvailableFonts(context)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -131,6 +132,36 @@ internal fun TextLayersDrawerContent(
                     color = StudioColors.PureWhite,
                     fontWeight = FontWeight.Bold,
                 )
+            }
+        }
+    }
+
+    if (options.atharOverlayPath != null) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.elevated)
+                .border(0.75.dp, palette.border, RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${strings.atharOverlayLabel}${options.atharProjectTitle?.let { " · \u2066$it\u2069" } ?: ""}",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = options.atharOverlayEnabled,
+                onCheckedChange = { checked -> onUpdateOptions { it.copy(atharOverlayEnabled = checked) } },
+                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+            )
+            IconButton(onClick = onDetachAtharOverlay, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = strings.close, tint = palette.danger, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -764,46 +795,6 @@ internal fun TextLayersDrawerContent(
         isBipolar = true,
         defaultValue = 0f,
     )
-
-    // Athar-matched 3x3 Text Placement Matrix
-    Text(
-        text = if (strings.isArabic) "الموضع السريع" else "Quick Position",
-        style = MaterialTheme.typography.labelMedium,
-        color = palette.textSecondary,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val yStops = listOf(0.18f, 0.50f, 0.82f)
-        val xStops = listOf(0.22f, 0.50f, 0.78f)
-        yStops.forEach { targetY ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                xStops.forEach { targetX ->
-                    val isHere = kotlin.math.abs(current.normX - targetX) < 0.08f &&
-                        kotlin.math.abs(current.normY - targetY) < 0.08f
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(26.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isHere) palette.accentSoft else palette.elevated)
-                            .border(
-                                width = if (isHere) 1.dp else 0.5.dp,
-                                color = if (isHere) palette.accentFill else palette.border,
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .clickable { updateActive { it.copy(normX = targetX, normY = targetY) } },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(if (isHere) 7.dp else 5.dp)
-                                .clip(CircleShape)
-                                .background(if (isHere) palette.accentFill else palette.textMuted),
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     StudioSlider(
         title = if (strings.isArabic) "حجم الخط" else "Font Size",

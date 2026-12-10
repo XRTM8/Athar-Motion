@@ -117,8 +117,7 @@ internal fun PreviewGestureLayer(
                             val pan = event.calculatePan()
                             if (pan != Offset.Zero) {
                                 didDragCrop = true
-                                val dirSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-                                val dx = -(pan.x * dirSign) / (stageWidthPx * 0.45f)
+                                val dx = -pan.x / (stageWidthPx * 0.45f)
                                 val dy = pan.y / (stageHeightPx * 0.45f)
                                 activeCropX = (activeCropX + dx).coerceIn(-1f, 1f)
                                 activeCropY = (activeCropY + dy).coerceIn(-1f, 1f)

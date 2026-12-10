@@ -210,14 +210,13 @@ class ExportForegroundService : Service() {
                 cachedBatchCaps = it
             }
             val itemBase = nextItem.presetOverride?.let { resolvedBaseOptions.withPreset(it) } ?: resolvedBaseOptions
-            val defaultTrimEnd = itemBase.trimEndMs?.takeIf { it > 0L } ?: nextItem.metadata.durationMs
             val itemOptions = itemBase.copy(
                 postFormat = nextItem.postFormatOverride ?: itemBase.postFormat,
-                cropOffsetX = nextItem.cropOffsetXOverride ?: itemBase.cropOffsetX,
-                cropOffsetY = nextItem.cropOffsetYOverride ?: itemBase.cropOffsetY,
-                rotationDegrees = nextItem.rotationDegreesOverride ?: itemBase.rotationDegrees,
-                trimStartMs = nextItem.trimStartMsOverride ?: itemBase.trimStartMs,
-                trimEndMs = nextItem.trimEndMsOverride ?: defaultTrimEnd,
+                cropOffsetX = nextItem.cropOffsetXOverride ?: 0f,
+                cropOffsetY = nextItem.cropOffsetYOverride ?: 0f,
+                rotationDegrees = nextItem.rotationDegreesOverride ?: 0,
+                trimStartMs = nextItem.trimStartMsOverride ?: 0L,
+                trimEndMs = nextItem.trimEndMsOverride ?: nextItem.metadata.durationMs,
             ).normalizedForPlatform(caps)
 
             val planResult = ExportPlanCalculator.buildPlan(nextItem.metadata, itemOptions, caps)

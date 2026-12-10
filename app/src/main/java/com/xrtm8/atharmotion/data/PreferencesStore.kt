@@ -434,7 +434,7 @@ class PreferencesStore(context: Context) {
 
     fun saveSavedProjects(entries: List<SavedProjectEntry>) {
         val arr = JSONArray()
-        entries.take(8).forEach { entry ->
+        entries.take(24).forEach { entry ->
             arr.put(
                 JSONObject().apply {
                     put("id", entry.id)

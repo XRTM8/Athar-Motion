@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -137,16 +138,41 @@ internal fun TextCanvasOverlay(
                 val strokeWidthPx = layer.strokeWidthPx * exportScale
                 val fontFamily = remember(typeface) { FontFamily(typeface) }
 
+                val elapsedMs = (currentPositionMs - layer.startMs).coerceAtLeast(0L)
+                val animProgress = if (layer.animationMode == com.xrtm8.atharmotion.model.TextAnimationMode.NONE) {
+                    1f
+                } else {
+                    val raw = (elapsedMs / 450f).coerceIn(0f, 1f)
+                    val inv = 1f - raw
+                    1f - inv * inv * inv
+                }
+                val animAlpha = if (layer.animationMode != com.xrtm8.atharmotion.model.TextAnimationMode.NONE) {
+                    animProgress.coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                val animOffsetY = if (layer.animationMode == com.xrtm8.atharmotion.model.TextAnimationMode.SLIDE_UP) {
+                    (1f - animProgress) * (videoHeightPx * 0.06f)
+                } else {
+                    0f
+                }
+                val animScale = if (layer.animationMode == com.xrtm8.atharmotion.model.TextAnimationMode.POP) {
+                    0.72f + 0.28f * animProgress
+                } else {
+                    1f
+                }
+
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .widthIn(max = videoWdp * 0.88f)
                         .graphicsLayer {
                             translationX = displayNormX * videoWidthPx - size.width * 0.5f
-                            translationY = displayNormY * videoHeightPx - size.height * 0.5f
+                            translationY = displayNormY * videoHeightPx - size.height * 0.5f + animOffsetY
                             rotationZ = layer.rotationDeg
-                            scaleX = layer.scale
-                            scaleY = layer.scale
+                            scaleX = layer.scale * animScale
+                            scaleY = layer.scale * animScale
+                            alpha = animAlpha
                         }
                         .then(
                             if (layer.backdropAlpha > 0.01f) {
@@ -252,43 +278,117 @@ internal fun TextCanvasOverlay(
                             }
                         }
                     }
-                    if (strokeWidthPx > 0.2f) {
+                    val annotatedStroke = remember(shapedText, layer.spans, layer.strokeColorArgb, fontSizeSp) {
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append(shapedText)
+                            if (layer.spans.isNotEmpty()) {
+                                val words = shapedText.split(Regex("\\s+"))
+                                var cursor = 0
+                                words.forEachIndexed { wIdx, w ->
+                                    val start = shapedText.indexOf(w, cursor)
+                                    if (start >= 0) {
+                                        val end = start + w.length
+                                        cursor = end
+                                        layer.spans.firstOrNull { it.wordIndex == wIdx }?.let { sp ->
+                                            if (kotlin.math.abs(sp.scaleFactor - 1f) > 0.05f) {
+                                                addStyle(
+                                                    androidx.compose.ui.text.SpanStyle(
+                                                        fontSize = fontSizeSp * sp.scaleFactor,
+                                                    ),
+                                                    start,
+                                                    end,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (abs(layer.curveAmount) > 0.05f && !shapedText.contains('\n')) {
+                        val textSizePx = with(density) { fontSizeSp.toPx() }
+                        val curvePaint = remember(typeface, textSizePx, layer.colorArgb, layer.hasShadow) {
+                            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                this.typeface = typeface
+                                this.textSize = textSizePx
+                                this.color = layer.colorArgb
+                                this.textAlign = android.graphics.Paint.Align.CENTER
+                                if (layer.hasShadow) {
+                                    setShadowLayer(textSizePx * 0.14f, 0f, textSizePx * 0.06f, 0xBB000000.toInt())
+                                }
+                            }
+                        }
+                        val arcW = (curvePaint.measureText(shapedText).coerceAtLeast(textSizePx * 3f)) * 1.15f
+                        val canvasWdp = with(density) { (arcW * 1.1f).toDp() }
+                        val canvasHdp = with(density) { (textSizePx * 3.2f).toDp() }
+                        Canvas(
+                            modifier = Modifier
+                                .width(canvasWdp)
+                                .height(canvasHdp),
+                        ) {
+                            val radius = (arcW / (abs(layer.curveAmount) * 1.6f)).coerceAtLeast(arcW * 0.55f)
+                            val path = android.graphics.Path()
+                            val sweep = (arcW / radius) * (180f / Math.PI.toFloat())
+                            val cx = size.width * 0.5f
+                            val cy = size.height * 0.5f
+                            if (layer.curveAmount > 0f) {
+                                val oval = android.graphics.RectF(cx - radius, cy, cx + radius, cy + radius * 2f)
+                                path.addArc(oval, 270f - sweep * 0.5f, sweep)
+                            } else {
+                                val oval = android.graphics.RectF(cx - radius, cy - radius * 2f, cx + radius, cy)
+                                path.addArc(oval, 90f + sweep * 0.5f, -sweep)
+                            }
+                            if (strokeWidthPx > 0.2f) {
+                                val sp = android.graphics.Paint(curvePaint).apply {
+                                    color = layer.strokeColorArgb
+                                    style = android.graphics.Paint.Style.STROKE
+                                    strokeWidth = strokeWidthPx
+                                    strokeJoin = android.graphics.Paint.Join.ROUND
+                                    clearShadowLayer()
+                                }
+                                drawContext.canvas.nativeCanvas.drawTextOnPath(shapedText, path, 0f, 0f, sp)
+                            }
+                            drawContext.canvas.nativeCanvas.drawTextOnPath(shapedText, path, 0f, 0f, curvePaint)
+                        }
+                    } else {
+                        if (strokeWidthPx > 0.2f) {
+                            Text(
+                                text = annotatedStroke,
+                                color = Color(layer.strokeColorArgb),
+                                fontSize = fontSizeSp,
+                                lineHeight = fontSizeSp * layer.lineHeightMult.coerceIn(0.8f, 2.2f),
+                                fontFamily = fontFamily,
+                                textAlign = TextAlign.Center,
+                                style = TextStyle(
+                                    textDirection = TextDirection.ContentOrRtl,
+                                    drawStyle = Stroke(
+                                        width = strokeWidthPx,
+                                        join = StrokeJoin.Round,
+                                    ),
+                                ),
+                            )
+                        }
                         Text(
-                            text = shapedText,
-                            color = Color(layer.strokeColorArgb),
+                            text = annotatedFill,
+                            color = Color(layer.colorArgb),
                             fontSize = fontSizeSp,
                             lineHeight = fontSizeSp * layer.lineHeightMult.coerceIn(0.8f, 2.2f),
                             fontFamily = fontFamily,
                             textAlign = TextAlign.Center,
                             style = TextStyle(
                                 textDirection = TextDirection.ContentOrRtl,
-                                drawStyle = Stroke(
-                                    width = strokeWidthPx,
-                                    join = StrokeJoin.Round,
-                                ),
+                                shadow = if (layer.hasShadow) {
+                                    Shadow(
+                                        color = Color(0xBB000000),
+                                        offset = Offset(0f, 3f),
+                                        blurRadius = 6f,
+                                    )
+                                } else {
+                                    null
+                                },
                             ),
                         )
                     }
-                    Text(
-                        text = annotatedFill,
-                        color = Color(layer.colorArgb),
-                        fontSize = fontSizeSp,
-                        lineHeight = fontSizeSp * layer.lineHeightMult.coerceIn(0.8f, 2.2f),
-                        fontFamily = fontFamily,
-                        textAlign = TextAlign.Center,
-                        style = TextStyle(
-                            textDirection = TextDirection.ContentOrRtl,
-                            shadow = if (layer.hasShadow) {
-                                Shadow(
-                                    color = Color(0xBB000000),
-                                    offset = Offset(0f, 3f),
-                                    blurRadius = 6f,
-                                )
-                            } else {
-                                null
-                            },
-                        ),
-                    )
                 }
             }
         }

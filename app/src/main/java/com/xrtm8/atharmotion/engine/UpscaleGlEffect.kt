@@ -144,6 +144,9 @@ class UpscaleGlEffect(
                 params.glitch <= 0.001f &&
                 params.flutedGlass <= 0.001f &&
                 abs(params.splitTone) <= 0.001f &&
+                abs(params.shadowWarmth) <= 0.001f &&
+                abs(params.midtoneTint) <= 0.001f &&
+                abs(params.highlightWarmth) <= 0.001f &&
                 params.gradientScrim <= 0.001f &&
                 params.cinemaMaskMode == 0 &&
                 !params.monochrome &&
@@ -1035,6 +1038,9 @@ object VideoEffectsFactory {
             isLivePreview = true,
         )
         effects += UpscaleGlEffect(paramsProvider = { paramsRef.get() }, isLivePreview = true)
+        if (kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
+            effects += buildKenBurnsTransformation(kenBurnsMode, durationMs)
+        }
         val previewOverlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
         loadAtmosphereMaskBitmap(context, atmosphereMask)?.let { maskBmp ->
             val settings = androidx.media3.effect.StaticOverlaySettings.Builder()
@@ -1053,9 +1059,6 @@ object VideoEffectsFactory {
         }
         if (previewOverlays.isNotEmpty()) {
             effects += OverlayEffect(previewOverlays)
-        }
-        if (kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
-            effects += buildKenBurnsTransformation(kenBurnsMode, durationMs)
         }
         return effects
     }

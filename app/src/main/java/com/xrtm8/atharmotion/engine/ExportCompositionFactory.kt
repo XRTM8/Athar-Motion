@@ -89,6 +89,23 @@ object ExportCompositionFactory {
         }
         val primarySequenceBuilder = EditedMediaItemSequence.Builder(primaryTracks)
             .addItem(editedItem)
+        val extraPlan = plan.copy(
+            cropRect = null,
+            rotationDegrees = 0,
+            flipHorizontal = false,
+            textLayers = emptyList(),
+            kenBurnsMode = com.xrtm8.atharmotion.model.KenBurnsMode.NONE,
+        )
+        val extraEffects = VideoEffectsFactory.buildExportEffects(context, extraPlan, options)
+        val extraAudioProcessors = mutableListOf<AudioProcessor>()
+        if (!plan.muteAudio && !plan.replaceOriginalAudio) {
+            if (abs(plan.originalAudioVolume - 1.0f) > 0.02f) {
+                extraAudioProcessors += VolumeAudioProcessor(plan.originalAudioVolume)
+            }
+            if (plan.audioNormalize) {
+                extraAudioProcessors += AudioEnhancerProcessor()
+            }
+        }
         plan.extraClips.forEach { extra ->
             val extraMediaBuilder = MediaItem.Builder().setUri(extra.uriString.toUri())
             if (extra.isImageSource) {
@@ -103,7 +120,7 @@ object ExportCompositionFactory {
                         setDurationUs(extra.durationMs.coerceAtLeast(1_000L) * 1_000L)
                     }
                 }
-                .setEffects(Effects(emptyList(), baseEffects))
+                .setEffects(Effects(if (extraRemoveAudio) emptyList() else extraAudioProcessors, extraEffects))
                 .build()
             primarySequenceBuilder.addItem(extraEdited)
         }
@@ -139,13 +156,18 @@ object ExportCompositionFactory {
                             .build(),
                     )
                     .build()
-                val addedProcessors = mutableListOf<AudioProcessor>(
-                    VolumeAudioProcessor(plan.addedAudioVolume),
-                    FadeAudioProcessor(
-                        fadeInMs = 300L,
-                        fadeOutMs = if (willLoop) 0L else 300L,
-                        totalDurationMs = clipDur,
-                    ),
+                val addedProcessors = mutableListOf<AudioProcessor>()
+                if (speedPair != null) {
+                    addedProcessors += speedPair.first
+                }
+                addedProcessors += VolumeAudioProcessor(plan.addedAudioVolume)
+                if (plan.audioNormalize) {
+                    addedProcessors += AudioEnhancerProcessor()
+                }
+                addedProcessors += FadeAudioProcessor(
+                    fadeInMs = 300L,
+                    fadeOutMs = if (willLoop) 0L else 300L,
+                    totalDurationMs = clipDur,
                 )
                 val editedAudio = EditedMediaItem.Builder(audioClipItem)
                     .setRemoveVideo(true)
