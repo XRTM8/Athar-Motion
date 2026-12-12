@@ -129,11 +129,12 @@ data class StudioUiState(
         }
 
     fun targetDimensions(): Pair<Int, Int> {
+        currentPlan()?.let { return it.targetWidth to it.targetHeight }
         val w = source?.let { if (options.rotationDegrees % 180 != 0) it.displayHeight else it.displayWidth } ?: 0
         val h = source?.let { if (options.rotationDegrees % 180 != 0) it.displayWidth else it.displayHeight } ?: 0
         return ExportPlanCalculator.targetDimensions(
             format = options.postFormat,
-            resolution = options.resolution,
+            resolution = options.normalizedForPlatform(capabilities).resolution,
             sourceWidth = w,
             sourceHeight = h,
         )
@@ -870,7 +871,8 @@ class StudioViewModel(
                 }
                 if (_uiState.value.isLocked) return@onSuccess
                 withContext(Dispatchers.IO) {
-                    AtharProjectBridge.cleanupStaleCache(app, setOfNotNull(project.overlayPngPath))
+                    val keepPaths = setOfNotNull(project.overlayPngPath, project.thumbnailPngPath)
+                    AtharProjectBridge.cleanupStaleCache(app, keepPaths)
                 }
                 if (fromExternalIntent) {
                     synchronized(optionsLock) {
@@ -1358,10 +1360,13 @@ class StudioViewModel(
         val app = getApplication<Application>()
         if (!_uiState.value.isLocked) {
             val activeOverlay = _uiState.value.options.atharOverlayPath
-            val keepPaths = setOfNotNull(activeOverlay)
+            val activeSourcePath = _uiState.value.source?.uriString?.let { uriStr ->
+                runCatching { android.net.Uri.parse(uriStr).takeIf { it.scheme == "file" }?.path }.getOrNull()
+            }
+            val keepPaths = setOfNotNull(activeOverlay, activeSourcePath)
             AtharProjectBridge.cleanupStaleCache(app, keepPaths)
             app.cacheDir.listFiles()?.forEach { child ->
-                if (child.name != "athar_bridge") {
+                if (child.name != "athar_bridge" && child.name != "updates") {
                     child.deleteRecursively()
                 }
             }

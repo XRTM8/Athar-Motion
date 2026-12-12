@@ -486,11 +486,12 @@ object MediaInspector {
                 var rmsSum = 0f
                 var rmsCount = 0
                 var fedPackets = 0
+                var eosSent = false
                 var attempts = 0
-                while (rmsCount < 2 && attempts < 12) {
+                while (rmsCount < 1 && attempts < 8) {
                     attempts++
-                    if (fedPackets < 4) {
-                        val inIdx = codec.dequeueInputBuffer(5_000L)
+                    if (fedPackets < 3 && !eosSent) {
+                        val inIdx = codec.dequeueInputBuffer(1_500L)
                         if (inIdx >= 0) {
                             val inBuf = codec.getInputBuffer(inIdx)
                             val sampleSize = if (inBuf != null) extractor.readSampleData(inBuf, 0) else -1
@@ -500,10 +501,11 @@ object MediaInspector {
                                 fedPackets++
                             } else {
                                 codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                eosSent = true
                             }
                         }
                     }
-                    val outIdx = codec.dequeueOutputBuffer(info, 5_000L)
+                    val outIdx = codec.dequeueOutputBuffer(info, 1_500L)
                     if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         val outFmt = codec.outputFormat
                         if (outFmt.containsKey(MediaFormat.KEY_PCM_ENCODING)) {

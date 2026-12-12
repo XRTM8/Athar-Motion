@@ -1,4 +1,4 @@
-﻿package com.xrtm8.atharmotion.ui.components.tabs
+package com.xrtm8.atharmotion.ui.components.tabs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,7 +88,7 @@ internal fun TextLayersDrawerContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (strings.isArabic) "Ø·Ø¨Ù‚Ø§Øª Ø§Ù„Ù†Øµ" else "Text Layers",
+            text = if (strings.isArabic) "طبقات النص" else "Text Layers",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textSecondary,
         )
@@ -105,7 +105,7 @@ internal fun TextLayersDrawerContent(
             ) {
                 Icon(Icons.Rounded.FontDownload, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(14.dp))
                 Text(
-                    text = if (strings.isArabic) "Ø§Ø³ØªÙŠØ±Ø§Ø¯ Ø®Ø·" else "Font",
+                    text = if (strings.isArabic) "استيراد خط" else "Font",
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textPrimary,
                 )
@@ -118,7 +118,7 @@ internal fun TextLayersDrawerContent(
                     .background(palette.accentFill)
                     .clickable {
                         val created = VideoTextLayer(
-                            text = if (strings.isArabic) "Ø§ÙƒØªØ¨ Ù†ØµÙƒ Ù‡Ù†Ø§" else "Your text here",
+                            text = if (strings.isArabic) "اكتب نصك هنا" else "Your text here",
                         )
                         onUpdateOptions { it.copy(textLayers = it.textLayers + created) }
                         onSelectTextLayer(created.id)
@@ -127,7 +127,7 @@ internal fun TextLayersDrawerContent(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = StudioColors.PureWhite, modifier = Modifier.size(14.dp))
                 Text(
-                    text = if (strings.isArabic) "Ø¥Ø¶Ø§ÙØ© Ù†Øµ" else "Add Text",
+                    text = if (strings.isArabic) "إضافة نص" else "Add Text",
                     style = MaterialTheme.typography.labelSmall,
                     color = StudioColors.PureWhite,
                     fontWeight = FontWeight.Bold,
@@ -148,7 +148,7 @@ internal fun TextLayersDrawerContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "${strings.atharOverlayLabel}${options.atharProjectTitle?.let { " Â· \u2066$it\u2069" } ?: ""}",
+                text = "${strings.atharOverlayLabel}${options.atharProjectTitle?.let { " · \u2066$it\u2069" } ?: ""}",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textPrimary,
                 maxLines = 1,
@@ -169,7 +169,7 @@ internal fun TextLayersDrawerContent(
     if (layers.isEmpty()) {
         Text(
             text = if (strings.isArabic) {
-                "Ø£Ø¶Ù Ù†ØµØ§Ù‹ Ø¹Ø±Ø¨ÙŠØ§Ù‹ Ø£Ùˆ Ø¥Ù†Ø¬Ù„ÙŠØ²ÙŠØ§Ù‹ ÙÙˆÙ‚ Ø§Ù„ÙÙŠØ¯ÙŠÙˆØŒ ÙˆØ§Ø³Ø­Ø¨Ù‡ Ù„Ù„Ù…ÙƒØ§Ù† Ø§Ù„Ù…Ø·Ù„ÙˆØ¨ Ù…Ø¹ Ø®Ø·ÙˆØ· Ø§Ù„Ù…Ø­Ø§Ø°Ø§Ø©."
+                "أضف نصاً عربياً أو إنجليزياً فوق الفيديو، واسحبه للمكان المطلوب مع خطوط المحاذاة."
             } else {
                 "Add text overlays above your video and drag them into position with snap guides."
             },
@@ -246,7 +246,7 @@ internal fun TextLayersDrawerContent(
         TextEditorDialog(current.text, strings, onApply = { text -> updateActive { it.copy(text = text) } }, onDismiss = { showTextEditorDialog = false })
     }
 
-    // Athar-matched "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ù†Øµ ÙˆØ§Ù„ØªØ´ÙƒÙŠÙ„" pill button
+    // Athar-matched "تعديل النص والتشكيل" pill button
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -273,7 +273,7 @@ internal fun TextLayersDrawerContent(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = if (strings.isArabic) "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ù†Øµ ÙˆØ§Ù„ØªØ´ÙƒÙŠÙ„" else "Edit Text",
+                text = if (strings.isArabic) "تعديل النص والتشكيل" else "Edit Text",
                 color = palette.textPrimary,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -295,12 +295,12 @@ internal fun TextLayersDrawerContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (strings.isArabic) "Ø§Ù„Ø®Ø· Ø§Ù„Ø¹Ø±Ø¨ÙŠ" else "Font",
+            text = if (strings.isArabic) "الخط العربي" else "Font",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textSecondary,
         )
         Text(
-            text = if (strings.isArabic) "ÙƒØ§ÙØ© Ø§Ù„Ø®Ø·ÙˆØ· (${fonts.size})" else "All Fonts (${fonts.size})",
+            text = if (strings.isArabic) "كافة الخطوط (${fonts.size})" else "All Fonts (${fonts.size})",
             color = palette.accentInk,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -337,7 +337,7 @@ internal fun TextLayersDrawerContent(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = if (strings.isArabic) "Ø£Ø«Ø± ÙŠØ¨Ù‚Ù‰" else "Athar",
+                    text = if (strings.isArabic) "أثر يبقى" else "Athar",
                     fontFamily = fontFamily,
                     color = if (selected) StudioColors.PureWhite else palette.textPrimary,
                     fontSize = 15.sp,
@@ -429,19 +429,19 @@ internal fun TextLayersDrawerContent(
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip(
-            label = if (strings.isArabic) "Ø¸Ù„" else "Shadow",
+            label = if (strings.isArabic) "ظل" else "Shadow",
             selected = current.hasShadow,
             onClick = { updateActive { it.copy(hasShadow = !it.hasShadow) } },
             modifier = Modifier.weight(1f),
         )
         ChoiceChip(
-            label = if (strings.isArabic) "Ø­Ø¯ÙˆØ¯" else "Stroke",
+            label = if (strings.isArabic) "حدود" else "Stroke",
             selected = current.strokeWidthPx > 0.5f,
             onClick = { updateActive { it.copy(strokeWidthPx = if (it.strokeWidthPx > 0.5f) 0f else 3.5f) } },
             modifier = Modifier.weight(1f),
         )
         ChoiceChip(
-            label = if (strings.isArabic) "ÙƒØ´ÙŠØ¯Ø© ${current.kashidaLevel}" else "Kashida ${current.kashidaLevel}",
+            label = if (strings.isArabic) "كشيدة ${current.kashidaLevel}" else "Kashida ${current.kashidaLevel}",
             selected = current.kashidaLevel > 0,
             onClick = { updateActive { it.copy(kashidaLevel = (it.kashidaLevel + 1) % 4) } },
             modifier = Modifier.weight(1f),
@@ -450,14 +450,14 @@ internal fun TextLayersDrawerContent(
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip(
-            label = if (strings.isArabic) "ØªÙˆØ§Ø²Ù† Ø§Ù„Ø£Ø³Ø·Ø±" else "Balance Lines",
+            label = if (strings.isArabic) "توازن الأسطر" else "Balance Lines",
             selected = current.balanceLines,
             onClick = { updateActive { it.copy(balanceLines = !it.balanceLines) } },
             modifier = Modifier.weight(1f),
         )
         ChoiceChip(
             label = if (strings.isArabic) {
-                if (current.backdropAlpha > 0.01f) "Ø®Ù„ÙÙŠØ© ${(current.backdropAlpha * 100).toInt()}%" else "Ø®Ù„ÙÙŠØ© Ø²Ø¬Ø§Ø¬ÙŠØ©"
+                if (current.backdropAlpha > 0.01f) "خلفية ${(current.backdropAlpha * 100).toInt()}%" else "خلفية زجاجية"
             } else {
                 if (current.backdropAlpha > 0.01f) "Glass ${(current.backdropAlpha * 100).toInt()}%" else "Glass Pill"
             },
@@ -495,7 +495,7 @@ internal fun TextLayersDrawerContent(
     }
     if (wordsList.size >= 2) {
         Text(
-            text = if (strings.isArabic) "ØªÙ…ÙŠÙŠØ² ÙƒÙ„Ù…Ø© Ø¨Ù„ÙˆÙ†" else "Highlight Word",
+            text = if (strings.isArabic) "تمييز كلمة بلون" else "Highlight Word",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textSecondary,
         )
@@ -534,14 +534,14 @@ internal fun TextLayersDrawerContent(
     }
 
     StudioSlider(
-        title = if (strings.isArabic) "ØªØ¨Ø§Ø¹Ø¯ Ø§Ù„Ø£Ø³Ø·Ø±" else "Line Height",
+        title = if (strings.isArabic) "تباعد الأسطر" else "Line Height",
         value = current.lineHeightMult,
         onValueChange = { v -> updateActive { it.copy(lineHeightMult = v.coerceIn(0.8f, 2.2f)) } },
         valueRange = 0.8f..2.2f,
         defaultValue = 1.15f,
     )
     StudioSlider(
-        title = if (strings.isArabic) "ØªÙ‚ÙˆÙŠØ³ Ø§Ù„Ù†Øµ" else "Curve Text",
+        title = if (strings.isArabic) "تقويس النص" else "Curve Text",
         value = current.curveAmount,
         onValueChange = { v -> updateActive { it.copy(curveAmount = v.coerceIn(-1f, 1f)) } },
         valueRange = -1f..1f,
@@ -550,7 +550,7 @@ internal fun TextLayersDrawerContent(
     )
 
     StudioSlider(
-        title = if (strings.isArabic) "Ø­Ø¬Ù… Ø§Ù„Ø®Ø·" else "Font Size",
+        title = if (strings.isArabic) "حجم الخط" else "Font Size",
         value = (current.fontSizeSp - 14f) / 50f,
         onValueChange = { v -> updateActive { it.copy(fontSizeSp = 14f + v * 50f) } },
         defaultValue = (28f - 14f) / 50f,
@@ -558,7 +558,7 @@ internal fun TextLayersDrawerContent(
 
     // Athar-matched 3x3 Text Placement Matrix
     Text(
-        text = if (strings.isArabic) "Ø§Ù„Ù…ÙˆØ¶Ø¹ Ø§Ù„Ø³Ø±ÙŠØ¹" else "Quick Position",
+        text = if (strings.isArabic) "الموضع السريع" else "Quick Position",
         style = MaterialTheme.typography.labelMedium,
         color = palette.textSecondary,
     )
@@ -597,7 +597,7 @@ internal fun TextLayersDrawerContent(
     }
 
     StudioSlider(
-        title = if (strings.isArabic) "Ø§Ù„Ø­Ø¬Ù… Ø§Ù„Ù†Ø³Ø¨ÙŠ" else "Scale",
+        title = if (strings.isArabic) "الحجم النسبي" else "Scale",
         value = (current.scale - 0.5f) / 2.0f,
         onValueChange = { v -> updateActive { it.copy(scale = 0.5f + v * 2.0f) } },
         defaultValue = 0.25f,
@@ -611,19 +611,19 @@ internal fun TextLayersDrawerContent(
         val lastStart = (clipDur - 3_000L).coerceAtLeast(0L)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             ChoiceChip(
-                label = if (strings.isArabic) "Ø·ÙˆØ§Ù„ Ø§Ù„Ù…Ù‚Ø·Ø¹" else "Full Clip",
+                label = if (strings.isArabic) "طوال المقطع" else "Full Clip",
                 selected = current.startMs == 0L && current.endMs == null,
                 onClick = { updateActive { it.copy(startMs = 0L, endMs = null) } },
                 modifier = Modifier.weight(1f),
             )
             ChoiceChip(
-                label = if (strings.isArabic) "Ø£ÙˆÙ„ 3 Ø«" else "First 3s",
+                label = if (strings.isArabic) "أول 3 ث" else "First 3s",
                 selected = current.startMs == 0L && current.endMs == firstEnd,
                 onClick = { updateActive { it.copy(startMs = 0L, endMs = firstEnd) } },
                 modifier = Modifier.weight(1f),
             )
             ChoiceChip(
-                label = if (strings.isArabic) "Ø¢Ø®Ø± 3 Ø«" else "Last 3s",
+                label = if (strings.isArabic) "آخر 3 ث" else "Last 3s",
                 selected = current.endMs == null && current.startMs == lastStart && lastStart > 0L,
                 onClick = { updateActive { it.copy(startMs = lastStart, endMs = null) } },
                 modifier = Modifier.weight(1f),

@@ -33,6 +33,8 @@ import com.xrtm8.atharmotion.ui.StudioStrings
 import com.xrtm8.atharmotion.ui.components.ChoiceChip
 import com.xrtm8.atharmotion.ui.components.StudioSlider
 import com.xrtm8.atharmotion.ui.components.TrimWaveformTimeline
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 
@@ -73,12 +75,13 @@ internal fun AudioAndTrimDrawerContent(
             }
         }
         StudioSlider(
-            title = if (strings.isArabic) "المدة بالثواني (${currentSec.toInt()}ث)" else "Duration (${currentSec.toInt()}s)",
+            title = if (strings.isArabic) "المدة بالثواني (${currentSec.roundToInt()}ث)" else "Duration (${currentSec.roundToInt()}s)",
             value = currentSec,
-            onValueChange = { s -> onSetImageDurationMs((s.toLong().coerceIn(1L, 60L)) * 1_000L) },
+            onValueChange = { s -> onSetImageDurationMs((s.roundToLong().coerceIn(1L, 60L)) * 1_000L) },
             step = 1f,
             valueRange = 1f..60f,
             defaultValue = 5f,
+            valueFormatter = { s -> if (strings.isArabic) "${s.roundToInt()}ث" else "${s.roundToInt()}s" },
         )
     } else if (source != null && source.durationMs > 1_000L) {
         TrimWaveformTimeline(

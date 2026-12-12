@@ -4,39 +4,22 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Soft Velvet Crimson Aura -->
+    <!-- Subtle ZOETX-style outer ring -->
     <path
-        android:fillColor="#1CE02447"
-        android:pathData="M54,54m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
-
-    <!-- Platinum White Precision Viewfinder Brackets -->
+        android:fillColor="#00000000"
+        android:strokeColor="#242426"
+        android:strokeWidth="2.2"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z" />
+    <!-- Clean Precision Viewfinder Brackets -->
     <path
-        android:fillColor="#F5F6F8"
-        android:pathData="M35,44.5 L35,37.5 C35,36.1 36.1,35 37.5,35 L44.5,35 L44.5,37.8 L37.8,37.8 L37.8,44.5 Z" />
-    <path
-        android:fillColor="#F5F6F8"
-        android:pathData="M63.5,35 L70.5,35 C71.9,35 73,36.1 73,37.5 L73,44.5 L70.2,44.5 L70.2,37.8 L63.5,37.8 Z" />
-    <path
-        android:fillColor="#F5F6F8"
-        android:pathData="M35,63.5 L37.8,63.5 L37.8,70.2 L44.5,70.2 L44.5,73 L37.5,73 C36.1,73 35,71.9 35,70.5 Z" />
-    <path
-        android:fillColor="#F5F6F8"
-        android:pathData="M70.2,63.5 L73,63.5 L73,70.5 C73,71.9 71.9,73 70.5,73 L63.5,73 L63.5,70.2 L70.2,70.2 Z" />
-
-    <!-- Velvet Crimson Precision Rise Arrow -->
-    <path
-        android:fillColor="#9C1030"
-        android:pathData="M43.5,64.5 L62.5,45.5 L65,48 L46,67 Z" />
-    <path
-        android:fillColor="#E02447"
-        android:pathData="M42.5,63 L59.5,46 L52.5,46 L52.5,42 L66,42 L66,55.5 L62,55.5 L62,48.5 L45,65.5 Z" />
-
-    <!-- XRTM8 Signature Diamond Nuqta (Top Right) -->
+        android:fillColor="#D4D4D8"
+        android:pathData="M36,44 L36,36 L44,36 L44,38.6 L38.6,38.6 L38.6,44 Z M64,36 L72,36 L72,44 L69.4,44 L69.4,38.6 L64,38.6 Z M36,64 L38.6,64 L38.6,69.4 L44,69.4 L44,72 L36,72 Z M69.4,64 L72,64 L72,72 L64,72 L64,69.4 L69.4,69.4 Z" />
+    <!-- Sharp Monochrome Upscale Rise Arrow -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M75,24 L80,29 L75,34 L70,29 Z" />
+        android:pathData="M43,63 L59,47 L52,47 L52,43 L65,43 L65,56 L61,56 L61,49 L45,65 Z" />
+    <!-- XRTM8 Signature Nuqta -->
     <path
-        android:fillColor="#FFB3C1"
-        android:pathData="M75,26.2 L77.8,29 L75,31.8 L72.2,29 Z" />
+        android:fillColor="#E02447"
+        android:pathData="M74,26 L78.2,30.2 L74,34.4 L69.8,30.2 Z" />
 </vector>

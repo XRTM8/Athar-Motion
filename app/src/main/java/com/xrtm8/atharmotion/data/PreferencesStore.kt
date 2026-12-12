@@ -130,6 +130,11 @@ class PreferencesStore(context: Context) : com.xrtm8.atharmotion.di.PreferencesG
 
     override fun loadOptions(): ExportOptions {
         val p = currentPrefs()
+        OptionsJsonCodec.decode(p[KEY_OPTIONS_JSON], ExportOptions())?.let { decoded ->
+            return decoded.copy(
+                atharOverlayPath = decoded.atharOverlayPath?.takeIf { it.isNotBlank() && File(it).exists() },
+            )
+        }
         val loadedPreset = enumValueOrDefault(p[KEY_PRESET], EnhancementPreset.NATURAL)
         val base = ExportOptions(
             platform = enumValueOrDefault(p[KEY_PLATFORM], PlatformPreset.INSTAGRAM),
@@ -181,6 +186,7 @@ class PreferencesStore(context: Context) : com.xrtm8.atharmotion.di.PreferencesG
 
     override fun saveOptions(options: ExportOptions) {
         mutate { p ->
+            p[KEY_OPTIONS_JSON] = OptionsJsonCodec.encode(options)
             p[KEY_PLATFORM] = options.platform.name
             p[KEY_POST_FORMAT] = options.postFormat.name
             p[KEY_QUALITY] = options.quality.name
@@ -495,6 +501,7 @@ class PreferencesStore(context: Context) : com.xrtm8.atharmotion.di.PreferencesG
             }
         }
 
+        private val KEY_OPTIONS_JSON = stringPreferencesKey("options_json")
         private val KEY_FAVORITE_FONTS = stringPreferencesKey("favorite_fonts")
         private val KEY_LANGUAGE = stringPreferencesKey("language")
         private val KEY_AMOLED_WHITE = booleanPreferencesKey("amoledWhite")

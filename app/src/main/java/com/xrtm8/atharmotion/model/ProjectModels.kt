@@ -118,6 +118,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = 0f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.SOCIAL_POP -> copy(
             preset = EnhancementPreset.SOCIAL_POP,
@@ -137,6 +140,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = 0f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.CRISP_TEXT -> copy(
             preset = EnhancementPreset.CRISP_TEXT,
@@ -156,6 +162,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = 0f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.LOW_LIGHT -> copy(
             preset = EnhancementPreset.LOW_LIGHT,
@@ -175,6 +184,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = 0f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.CINEMA -> copy(
             preset = EnhancementPreset.CINEMA,
@@ -194,6 +206,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = 0.18f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.KODAK_GOLD -> copy(
             preset = EnhancementPreset.KODAK_GOLD,
@@ -213,6 +228,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = 0.32f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.CINESTILL_800T -> copy(
             preset = EnhancementPreset.CINESTILL_800T,
@@ -232,6 +250,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = -0.28f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.BW_NOIR -> copy(
             preset = EnhancementPreset.BW_NOIR,
@@ -251,6 +272,9 @@ data class ExportOptions(
             glitchStrength = 0f,
             flutedGlassStrength = 0f,
             splitToneWarmth = 0f,
+            shadowWarmth = 0f,
+            midtoneTint = 0f,
+            highlightWarmth = 0f,
         )
         EnhancementPreset.CUSTOM -> copy(preset = EnhancementPreset.CUSTOM)
     }

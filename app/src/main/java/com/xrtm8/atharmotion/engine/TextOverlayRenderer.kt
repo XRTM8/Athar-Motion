@@ -253,8 +253,15 @@ object TextOverlayRenderer {
                     return existing
                 }
                 lastRenderKey = renderKey
-                val next = renderFrameBitmap(context, layers, width, height, posMs)
+                val next = if (renderKey.all { it == -1L }) {
+                    Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                } else {
+                    renderFrameBitmap(context, layers, width, height, posMs)
+                }
                 cachedBmp = next
+                if (existing != null && !existing.isRecycled && existing !== next) {
+                    existing.recycle()
+                }
                 return next
             }
 

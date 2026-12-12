@@ -434,15 +434,16 @@ object VideoEffectsFactory {
             isLivePreview = false,
             coverTarget = options.framing == FramingMode.COVER,
         )
+        // Pass 3: CAS Detail + Tone + Vibrance + Anti-banding dither BEFORE Presentation
+        // so letterbox bars added by CONTAIN framing stay pure black (#000000) and match preview.
+        effects += UpscaleGlEffect(paramsProvider = { exportParams }, isLivePreview = false)
+
         val layout = if (options.framing == FramingMode.COVER) {
             Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
         } else {
             Presentation.LAYOUT_SCALE_TO_FIT
         }
         effects += Presentation.createForWidthAndHeight(plan.targetWidth, plan.targetHeight, layout)
-
-        // Pass 3: Target-resolution CAS Detail + Tone + Vibrance + Anti-banding dither.
-        effects += UpscaleGlEffect(paramsProvider = { exportParams }, isLivePreview = false)
 
         if (plan.kenBurnsMode != com.xrtm8.atharmotion.model.KenBurnsMode.NONE) {
             effects += OverlayBitmapGenerator.buildKenBurnsTransformation(plan.kenBurnsMode, plan.effectiveDurationMs)

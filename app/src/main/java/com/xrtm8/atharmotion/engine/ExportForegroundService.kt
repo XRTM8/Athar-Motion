@@ -52,6 +52,7 @@ class ExportForegroundService : Service() {
     private val cancelled = AtomicBoolean(false)
     private val finalizing = AtomicBoolean(false)
     private val activeSession = AtomicBoolean(false)
+    private val sessionToken = java.util.concurrent.atomic.AtomicLong(0L)
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var transformer: Transformer? = null
@@ -204,6 +205,7 @@ class ExportForegroundService : Service() {
         val currentIndex = batchCompletedOrProcessed.coerceAtMost(batchTotalCount)
         val baseOptions = ExportRepository.getActiveBatchOptions()
 
+        val token = sessionToken.get()
         ioExecutor.execute {
             val resolvedBaseOptions = baseOptions ?: PreferencesStore(applicationContext).loadOptions()
             val caps = cachedBatchCaps ?: MediaInspector.inspectDeviceCapabilities(applicationContext).also {
@@ -221,8 +223,8 @@ class ExportForegroundService : Service() {
 
             val planResult = ExportPlanCalculator.buildPlan(nextItem.metadata, itemOptions, caps)
             handler.post {
-                if (cancelled.get()) {
-                    finishBatchCancelled()
+                if (cancelled.get() || sessionToken.get() != token) {
+                    if (sessionToken.get() == token) finishBatchCancelled()
                     return@post
                 }
                 planResult.onFailure { err ->
@@ -352,6 +354,7 @@ class ExportForegroundService : Service() {
             })
             .build()
 
+        val token = sessionToken.incrementAndGet()
         ioExecutor.execute {
             val compResult = runCatching {
                 ExportCompositionFactory.buildComposition(
@@ -362,8 +365,8 @@ class ExportForegroundService : Service() {
                 )
             }
             handler.post {
-                if (cancelled.get()) {
-                    finishCancelled()
+                if (cancelled.get() || sessionToken.get() != token) {
+                    if (sessionToken.get() == token) finishCancelled()
                     return@post
                 }
                 compResult.onSuccess { composition ->
@@ -391,7 +394,9 @@ class ExportForegroundService : Service() {
         request: ActiveExportRequest,
     ) {
         finalizing.set(true)
-        val expectAudio = (request.source.hasAudio || request.plan.addedAudioUriString != null) && !request.plan.muteAudio
+        val expectAudio = (request.source.hasAudio ||
+            request.plan.extraClips.any { it.hasAudio } ||
+            request.plan.addedAudioUriString != null) && !request.plan.muteAudio
         ioExecutor.execute {
             val published = ExportRepository.publishVerifiedExport(
                 context = applicationContext,

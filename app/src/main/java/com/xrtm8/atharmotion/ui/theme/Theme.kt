@@ -17,45 +17,45 @@ import androidx.compose.ui.unit.sp
 import com.xrtm8.atharmotion.R
 
 object StudioColors {
-    // Neutral Obsidian Surfaces (True Pro Studio Dark)
-    val AmoledBlack = Color(0xFF09090B)
-    val StudioBackground = Color(0xFF0E0E11)
-    val StudioSurface = Color(0xFF141418)
-    val StudioSurfaceElevated = Color(0xFF1D1D23)
-    val StudioSurfaceActive = Color(0xFF27272F)
+    // Pure AMOLED Obsidian Surfaces (ZOETX-inspired high-contrast minimalism)
+    val AmoledBlack = Color(0xFF000000)
+    val StudioBackground = Color(0xFF050506)
+    val StudioSurface = Color(0xFF0A0A0C)
+    val StudioSurfaceElevated = Color(0xFF161618)
+    val StudioSurfaceActive = Color(0xFF222226)
 
     // Clean Light Studio Surfaces
-    val AmoledWhite = Color(0xFFF8F8FA)
-    val WhiteSurface = Color(0xFFFFFFFF)
-    val WhiteSurfaceElevated = Color(0xFFF0F1F5)
-    val WhiteSurfaceActive = Color(0xFFE4E6ED)
+    val AmoledWhite = Color(0xFFFFFFFF)
+    val WhiteSurface = Color(0xFFF7F7F8)
+    val WhiteSurfaceElevated = Color(0xFFECECEE)
+    val WhiteSurfaceActive = Color(0xFFE0E1E5)
 
     // Typography Hierarchy
-    val PureWhite = Color(0xFFF4F4F6)
-    val MutedWhite = Color(0xFF9E9FA9)
-    val SubtleGray = Color(0xFF747682)
+    val PureWhite = Color(0xFFF5F5F5)
+    val MutedWhite = Color(0xFF8E8E93)
+    val SubtleGray = Color(0xFF636366)
 
-    val DarkText = Color(0xFF111115)
+    val DarkText = Color(0xFF111113)
     val DarkTextMuted = Color(0xFF5C5F6B)
     val DarkTextSubtle = Color(0xFF787B87)
 
-    // Refined Crimson-Burgundy Accent (Reserved for primary CTAs & active states)
-    val BurgundyAccent = Color(0xFFB8254E)
-    val BurgundyTextDark = Color(0xFFE5688B)
-    val BurgundyDeep = Color(0xFF8C1938)
-    val BurgundyWarm = Color(0xFFA01E43)
-    val BurgundyMuted = Color(0x22B8254E)
-    val BurgundyMutedLight = Color(0x148C1938)
-    val BurgundyBorderActive = Color(0x80E5688B)
-    val BurgundyBorderActiveLight = Color(0x668C1938)
-    val BurgundyGlow = Color(0xFF171114)
+    // High-Contrast Monochrome Primary + Reserved Crimson Status
+    val BurgundyAccent = Color(0xFFFFFFFF)
+    val BurgundyTextDark = Color(0xFFF5F5F5)
+    val BurgundyDeep = Color(0xFF111113)
+    val BurgundyWarm = Color(0xFFE02447)
+    val BurgundyMuted = Color(0xFF1C1C20)
+    val BurgundyMutedLight = Color(0x14111113)
+    val BurgundyBorderActive = Color(0x4DFFFFFF)
+    val BurgundyBorderActiveLight = Color(0x4D111113)
+    val BurgundyGlow = Color(0xFF121214)
 
-    // Subtle Hairline Borders & Glass
-    val StudioBorder = Color(0x0FFFFFFF)
-    val StudioBorderSubtle = Color(0x1AFFFFFF)
-    val WhiteBorder = Color(0x0F000000)
-    val WhiteBorderSubtle = Color(0x18000000)
-    val GlassBackground = Color(0xE6101014)
+    // Crisp 1dp Hairline Borders & Glass
+    val StudioBorder = Color(0xFF222224)
+    val StudioBorderSubtle = Color(0xFF2C2C2E)
+    val WhiteBorder = Color(0x14000000)
+    val WhiteBorderSubtle = Color(0x22000000)
+    val GlassBackground = Color(0xF00A0A0C)
     val GlassBackgroundWhite = Color(0xF5FFFFFF)
 
     // Functional Status
@@ -63,7 +63,7 @@ object StudioColors {
     val SuccessLight = Color(0xFF15803D)
     val Warning = Color(0xFFF59E0B)
     val WarningLight = Color(0xFFB45309)
-    val Danger = Color(0xFFE02447)
+    val Danger = Color(0xFFFF453A)
     val DangerLight = Color(0xFFB91C1C)
 }
 
@@ -103,7 +103,7 @@ private val DarkPalette = StudioPalette(
     accentFill = StudioColors.BurgundyAccent,
     accentInk = StudioColors.BurgundyTextDark,
     accentSoft = StudioColors.BurgundyMuted,
-    onAccent = StudioColors.PureWhite,
+    onAccent = StudioColors.AmoledBlack,
     border = StudioColors.StudioBorder,
     borderActive = StudioColors.BurgundyBorderActive,
     glass = StudioColors.GlassBackground,
@@ -150,7 +150,7 @@ private val DarkStudioColorScheme = darkColorScheme(
     background = StudioColors.AmoledBlack,
     surface = StudioColors.StudioSurface,
     surfaceVariant = StudioColors.StudioSurfaceElevated,
-    onPrimary = StudioColors.PureWhite,
+    onPrimary = StudioColors.AmoledBlack,
     onSecondary = StudioColors.PureWhite,
     onBackground = StudioColors.PureWhite,
     onSurface = StudioColors.PureWhite,

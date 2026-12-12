@@ -102,10 +102,10 @@ fun StudioConsoleDrawer(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(20.dp))
             .background(palette.surface)
-            .border(0.5.dp, palette.border, RoundedCornerShape(16.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(20.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

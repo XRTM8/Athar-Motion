@@ -320,20 +320,6 @@ fun StudioScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
-                                        if (!state.showResultPreview) {
-                                            IconButton(
-                                                onClick = onToggleSplitCompare,
-                                                enabled = !state.isLocked,
-                                                modifier = Modifier.size(28.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Compare,
-                                                    contentDescription = strings.compare,
-                                                    tint = if (state.splitCompareEnabled) palette.accentInk else palette.textSecondary,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
                                         if (state.options.textLayers.isNotEmpty()) {
                                             IconButton(
                                                 onClick = { showLayersDialog = true },
@@ -424,7 +410,7 @@ fun StudioScreen(
                                     .fillMaxWidth(),
                             )
 
-                            if (state.source != null && !isCleanPreviewMode && !state.isDrawerOpen) {
+                            if (state.source != null && !isCleanPreviewMode) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -810,8 +796,6 @@ fun StudioScreen(
                 }
             }
         }
-    }
-
     when (state.activeSheet) {
         StudioSheet.EXPORTS -> RecentExportsBottomSheet(
             items = state.recentExports,
@@ -849,6 +833,7 @@ fun StudioScreen(
             onDismiss = onCloseSheet,
         )
         StudioSheet.NONE -> {}
+    }
     }
     }
 }

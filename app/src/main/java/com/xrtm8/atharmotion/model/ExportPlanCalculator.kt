@@ -224,7 +224,7 @@ object ExportPlanCalculator {
         }
         val ceilingBps = if (hevc) (ceilingBase * 0.78).roundToInt() else ceilingBase
 
-        if (source == null || source.sizeBytes <= 0L || source.durationMs <= 0L) {
+        if (source == null || source.isImageSource || source.sizeBytes <= 0L || source.durationMs <= 0L) {
             return ceilingBps
         }
 

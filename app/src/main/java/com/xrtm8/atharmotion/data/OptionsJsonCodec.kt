@@ -1,6 +1,7 @@
 package com.xrtm8.atharmotion.data
 
 import com.xrtm8.atharmotion.model.AtmosphereMask
+import com.xrtm8.atharmotion.model.AudioQuality
 import com.xrtm8.atharmotion.model.CinemaMaskMode
 import com.xrtm8.atharmotion.model.EnhancementPreset
 import com.xrtm8.atharmotion.model.ExportOptions
@@ -14,6 +15,8 @@ import com.xrtm8.atharmotion.model.QualityMode
 import com.xrtm8.atharmotion.model.TargetFps
 import com.xrtm8.atharmotion.model.TextLayerJsonCodec
 import com.xrtm8.atharmotion.model.VideoCodecChoice
+import com.xrtm8.atharmotion.model.VideoMetadata
+import org.json.JSONArray
 import org.json.JSONObject
 
 object OptionsJsonCodec {
@@ -28,6 +31,7 @@ object OptionsJsonCodec {
             put("codec", options.codec.name)
             put("targetFps", options.targetFps.name)
             put("preset", options.preset.name)
+            options.activeCustomPresetId?.let { put("activeCustomPresetId", it) }
             put("deblock", options.deblockStrength.toDouble().finiteOr())
             put("denoise", options.denoiseStrength.toDouble().finiteOr())
             put("detail", options.detailStrength.toDouble().finiteOr())
@@ -64,6 +68,40 @@ object OptionsJsonCodec {
             options.addedAudioUriString?.let { put("addedAudioUri", it) }
             options.addedAudioName?.let { put("addedAudioName", it) }
             put("replaceOriginalAudio", options.replaceOriginalAudio)
+            put("antiBanding", options.antiBanding)
+            put("audioNormalize", options.audioNormalize)
+            put("muteAudio", options.muteAudio)
+            put("audioQuality", options.audioQuality.name)
+            put("originalAudioVolume", options.originalAudioVolume.toDouble().finiteOr(1.0))
+            put("addedAudioVolume", options.addedAudioVolume.toDouble().finiteOr(0.85))
+            put("addedAudioStartMs", options.addedAudioStartMs)
+            options.atharProjectTitle?.let { put("atharProjectTitle", it) }
+            options.atharOverlayPath?.let { put("atharOverlayPath", it) }
+            put("atharOverlayEnabled", options.atharOverlayEnabled)
+            put("keepHdr", options.keepHdr)
+            if (options.extraClips.isNotEmpty()) {
+                val arr = JSONArray()
+                options.extraClips.forEach { clip ->
+                    arr.put(
+                        JSONObject().apply {
+                            put("uri", clip.uriString)
+                            put("name", clip.name)
+                            put("dur", clip.durationMs)
+                            put("w", clip.width)
+                            put("h", clip.height)
+                            put("dw", clip.displayWidth)
+                            put("dh", clip.displayHeight)
+                            put("mime", clip.mimeType)
+                            put("size", clip.sizeBytes)
+                            put("fps", clip.frameRate.finiteOr(30.0))
+                            put("audio", clip.hasAudio)
+                            put("hdr", clip.isHdr)
+                            put("img", clip.isImageSource)
+                        },
+                    )
+                }
+                put("extraClips", arr)
+            }
         }.toString()
     }
 
@@ -80,6 +118,7 @@ object OptionsJsonCodec {
                 codec = enumOrDefault(o.optString("codec"), fallback.codec),
                 targetFps = enumOrDefault(o.optString("targetFps"), fallback.targetFps),
                 preset = enumOrDefault(o.optString("preset"), fallback.preset),
+                activeCustomPresetId = o.optString("activeCustomPresetId", "").takeIf { it.isNotBlank() },
                 deblockStrength = o.optDouble("deblock", fallback.deblockStrength.toDouble()).toFloat(),
                 denoiseStrength = o.optDouble("denoise", fallback.denoiseStrength.toDouble()).toFloat(),
                 detailStrength = o.optDouble("detail", fallback.detailStrength.toDouble()).toFloat(),
@@ -116,6 +155,42 @@ object OptionsJsonCodec {
                 addedAudioUriString = o.optString("addedAudioUri", "").takeIf { it.isNotBlank() },
                 addedAudioName = o.optString("addedAudioName", "").takeIf { it.isNotBlank() },
                 replaceOriginalAudio = o.optBoolean("replaceOriginalAudio", false),
+                antiBanding = o.optBoolean("antiBanding", true),
+                audioNormalize = o.optBoolean("audioNormalize", true),
+                muteAudio = o.optBoolean("muteAudio", false),
+                audioQuality = enumOrDefault(o.optString("audioQuality"), AudioQuality.AAC_192),
+                originalAudioVolume = o.optDouble("originalAudioVolume", 1.0).toFloat().coerceIn(0f, 1.5f),
+                addedAudioVolume = o.optDouble("addedAudioVolume", 0.85).toFloat().coerceIn(0f, 1.5f),
+                addedAudioStartMs = o.optLong("addedAudioStartMs", 0L).coerceAtLeast(0L),
+                atharProjectTitle = o.optString("atharProjectTitle", "").takeIf { it.isNotBlank() },
+                atharOverlayPath = o.optString("atharOverlayPath", "").takeIf { it.isNotBlank() },
+                atharOverlayEnabled = o.optBoolean("atharOverlayEnabled", true),
+                keepHdr = o.optBoolean("keepHdr", false),
+                extraClips = o.optJSONArray("extraClips")?.let { arr ->
+                    buildList {
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            val uri = obj.optString("uri", "").takeIf { it.isNotBlank() } ?: continue
+                            add(
+                                VideoMetadata(
+                                    uriString = uri,
+                                    name = obj.optString("name", "Clip"),
+                                    width = obj.optInt("w", 1080),
+                                    height = obj.optInt("h", 1920),
+                                    displayWidth = obj.optInt("dw", obj.optInt("w", 1080)),
+                                    displayHeight = obj.optInt("dh", obj.optInt("h", 1920)),
+                                    durationMs = obj.optLong("dur", 5_000L).coerceAtLeast(0L),
+                                    frameRate = obj.optDouble("fps", 30.0),
+                                    mimeType = obj.optString("mime", "video/mp4"),
+                                    hasAudio = obj.optBoolean("audio", false),
+                                    isHdr = obj.optBoolean("hdr", false),
+                                    sizeBytes = obj.optLong("size", 0L),
+                                    isImageSource = obj.optBoolean("img", false),
+                                ),
+                            )
+                        }
+                    }
+                } ?: emptyList(),
             )
         }.getOrNull()
     }

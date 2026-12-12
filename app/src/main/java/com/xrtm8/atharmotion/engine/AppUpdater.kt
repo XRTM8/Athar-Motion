@@ -146,11 +146,27 @@ object AppUpdater {
         try {
             val status = conn.responseCode
             require(status in 200..299) { "Update check returned HTTP $status" }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = readBoundedText(conn)
             selectBestAsset(body, supportedAbis, currentVersionCode)
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun readBoundedText(conn: java.net.HttpURLConnection, maxBytes: Int = 512 * 1024): String {
+        val buf = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(8192)
+        conn.inputStream.use { input ->
+            var total = 0
+            while (true) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                total += n
+                require(total <= maxBytes) { "Response exceeds maximum allowed size ($maxBytes bytes)." }
+                buf.write(chunk, 0, n)
+            }
+        }
+        return buf.toString(Charsets.UTF_8.name())
     }
 
     private fun fetchStaticLatestManifest(
@@ -161,7 +177,7 @@ object AppUpdater {
         return try {
             val status = conn.responseCode
             require(status in 200..299) { "Static manifest returned HTTP $status" }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = readBoundedText(conn)
             selectBestAsset(body, supportedAbis, currentVersionCode)
         } finally {
             conn.disconnect()
@@ -182,7 +198,7 @@ object AppUpdater {
             val conn = openHttpsWithRedirects(url, connectTimeoutMs = 8_000, readTimeoutMs = 8_000)
             try {
                 if (conn.responseCode in 200..299) {
-                    val text = conn.inputStream.bufferedReader().use { it.readText() }
+                    val text = readBoundedText(conn)
                     parseSha256FromSums(text, info.assetName)
                 } else {
                     null
@@ -199,6 +215,9 @@ object AppUpdater {
         isCancelled: () -> Boolean = { false },
         onProgress: (Float) -> Unit,
     ): Result<File> = runCatching {
+        check(context.packageName == REPO_PACKAGE_ID) {
+            "Self-update is disabled for non-production package ${context.packageName}."
+        }
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         updatesDir.listFiles()?.forEach { it.delete() }
         val safeAssetName = File(info.assetName).name.replace(Regex("[^A-Za-z0-9._-]+"), "_")
@@ -230,6 +249,7 @@ object AppUpdater {
                         output.write(buffer, 0, read)
                         digest.update(buffer, 0, read)
                         downloaded += read
+                        check(downloaded <= 250L * 1024L * 1024L) { "Update APK exceeds maximum allowed size." }
                         if (total > 0L) {
                             val fraction = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 0.99f)
                             val pct = (fraction * 100f).toInt()

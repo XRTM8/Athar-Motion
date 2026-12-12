@@ -66,6 +66,7 @@ fun StudioSlider(
     onDoubleClickReset: (() -> Unit)? = null,
     decreaseDescription: String? = null,
     increaseDescription: String? = null,
+    valueFormatter: ((Float) -> String)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val palette = LocalStudioPalette.current
@@ -77,9 +78,10 @@ fun StudioSlider(
 
     val currentOnChange by rememberUpdatedState(onValueChange)
     val currentReset by rememberUpdatedState(onDoubleClickReset)
+    val currentDefault by rememberUpdatedState(resolvedDefault)
     val currentDragState by rememberUpdatedState(LocalSliderDragStateCallback.current)
 
-    val displayText = if (isBipolar) {
+    val displayText = valueFormatter?.invoke(value) ?: if (isBipolar) {
         val pct = (value * 100f).roundToInt()
         when {
             pct > 0 -> "\u2066+$pct\u2069"
@@ -95,7 +97,7 @@ fun StudioSlider(
         if (currentReset != null) {
             currentReset?.invoke()
         } else {
-            currentOnChange(resolvedDefault)
+            currentOnChange(currentDefault)
         }
     }
 
@@ -158,7 +160,7 @@ fun StudioSlider(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(26.dp)
-                    .pointerInput(valueRange) {
+                    .pointerInput(valueRange, resolvedDefault) {
                         detectTapGestures(
                             onDoubleTap = { triggerReset() },
                             onTap = { pos ->

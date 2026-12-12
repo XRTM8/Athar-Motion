@@ -210,13 +210,18 @@ internal fun OutputDrawerContent(
     ) {
         com.xrtm8.atharmotion.model.AtmosphereMask.entries.forEach { mask ->
             val selected = options.atmosphereMask == mask
-            val thumbBmp = remember(mask.assetName) {
-                mask.assetName?.let { name ->
-                    runCatching {
-                        context.assets.open("masks/thumbs/$name").use { stream ->
-                            android.graphics.BitmapFactory.decodeStream(stream)
-                        }
-                    }.getOrNull()
+            val thumbBmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+                initialValue = null,
+                mask.assetName,
+            ) {
+                value = mask.assetName?.let { name ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            context.assets.open("masks/thumbs/$name").use { stream ->
+                                android.graphics.BitmapFactory.decodeStream(stream)
+                            }
+                        }.getOrNull()
+                    }
                 }
             }
             Column(
@@ -237,9 +242,10 @@ internal fun OutputDrawerContent(
                         .background(palette.canvas),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (thumbBmp != null) {
+                    val bmp = thumbBmp
+                    if (bmp != null) {
                         Image(
-                            bitmap = thumbBmp.asImageBitmap(),
+                            bitmap = bmp.asImageBitmap(),
                             contentDescription = mask.labelEn,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(46.dp),

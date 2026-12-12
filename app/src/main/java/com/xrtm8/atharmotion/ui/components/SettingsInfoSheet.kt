@@ -276,7 +276,7 @@ fun SettingsInfoSheet(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "UPSCALE Studio",
+                            text = "UPSCALE",
                             color = palette.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,

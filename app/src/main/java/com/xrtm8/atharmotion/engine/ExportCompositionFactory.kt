@@ -136,8 +136,18 @@ object ExportCompositionFactory {
                 val maxStart = (actualAudioDurMs - 200L).coerceAtLeast(0L)
                 val audioStart = rawStart.coerceIn(0L, maxStart)
                 val availDur = (actualAudioDurMs - audioStart).coerceAtLeast(1L)
-                val clipDur = minOf(plan.effectiveDurationMs, availDur)
-                val willLoop = availDur < plan.effectiveDurationMs
+                val preSpeedNeededMs = if (hasSpeedChange) {
+                    (plan.effectiveDurationMs * plan.playbackSpeed).toLong().coerceAtLeast(200L)
+                } else {
+                    plan.effectiveDurationMs
+                }
+                val clipDur = minOf(preSpeedNeededMs, availDur)
+                val willLoop = availDur < preSpeedNeededMs
+                val postSpeedClipDur = if (hasSpeedChange) {
+                    (clipDur / plan.playbackSpeed).toLong().coerceAtLeast(1L)
+                } else {
+                    clipDur
+                }
                 val audioClipItem = MediaItem.Builder()
                     .setUri(addedAudioUri.toUri())
                     .setClippingConfiguration(
@@ -148,8 +158,12 @@ object ExportCompositionFactory {
                     )
                     .build()
                 val addedProcessors = mutableListOf<AudioProcessor>()
-                if (speedPair != null) {
-                    addedProcessors += speedPair.first
+                if (hasSpeedChange) {
+                    val addedSpeedProvider = object : SpeedProvider {
+                        override fun getSpeed(presentationTimeUs: Long): Float = plan.playbackSpeed
+                        override fun getNextSpeedChangeTimeUs(presentationTimeUs: Long): Long = C.TIME_UNSET
+                    }
+                    addedProcessors += Effects.createExperimentalSpeedChangingEffect(addedSpeedProvider).first
                 }
                 addedProcessors += VolumeAudioProcessor(plan.addedAudioVolume)
                 if (plan.audioNormalize) {
@@ -158,7 +172,7 @@ object ExportCompositionFactory {
                 addedProcessors += FadeAudioProcessor(
                     fadeInMs = 300L,
                     fadeOutMs = if (willLoop) 0L else 300L,
-                    totalDurationMs = clipDur,
+                    totalDurationMs = postSpeedClipDur,
                 )
                 val editedAudio = EditedMediaItem.Builder(audioClipItem)
                     .setRemoveVideo(true)

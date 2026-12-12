@@ -240,7 +240,8 @@ internal object UpscaleShaders {
                 float shadowWeight = pow(1.0 - lShad, 2.2);
                 if (uShadows > 0.0) {
                     float blackAnchor = smoothstep(0.015, 0.12, lShad);
-                    toned = toned + (1.0 - toned) * toned * (uShadows * 0.55 * shadowWeight * blackAnchor);
+                    vec3 liftRoom = max(1.0 - clamp(toned, 0.0, 1.0), 0.0);
+                    toned = toned + liftRoom * toned * (uShadows * 0.55 * shadowWeight * blackAnchor);
                 } else {
                     toned = toned * (1.0 + uShadows * 0.50 * shadowWeight);
                 }
@@ -261,10 +262,17 @@ internal object UpscaleShaders {
 
             vec3 clarified = toned;
             if (uClarity > 0.001) {
-                vec3 unit = clamp(toned, 0.0, 1.0);
-                vec3 sCurve = unit * unit * (3.0 - 2.0 * unit);
-                vec3 target = (uHdrMode > 0.5) ? (sCurve + max(toned - 1.0, 0.0)) : sCurve;
-                clarified = mix(toned, target, uClarity * 0.36);
+                vec2 cOff = uTexelSize * 2.5;
+                float lC = luma(center);
+                float lAvg = 0.25 * (
+                    luma(texture2D(uTexSampler, clamp(sampleUv + vec2( cOff.x, 0.0), 0.0, 1.0)).rgb) +
+                    luma(texture2D(uTexSampler, clamp(sampleUv + vec2(-cOff.x, 0.0), 0.0, 1.0)).rgb) +
+                    luma(texture2D(uTexSampler, clamp(sampleUv + vec2(0.0,  cOff.y), 0.0, 1.0)).rgb) +
+                    luma(texture2D(uTexSampler, clamp(sampleUv + vec2(0.0, -cOff.y), 0.0, 1.0)).rgb)
+                );
+                float localDiff = clamp(lC - lAvg, -0.35, 0.35);
+                float midMask = 1.0 - abs(clamp(luma(toned), 0.0, 1.0) - 0.5) * 1.4;
+                clarified = max(toned + vec3(localDiff * uClarity * 0.85 * max(midMask, 0.2)), 0.0);
             }
 
             vec3 finalRgb = clarified;
@@ -279,13 +287,22 @@ internal object UpscaleShaders {
 
             float resScale = max(1.0, (1.0 / max(min(uTexelSize.x, uTexelSize.y), 0.0001)) / 1080.0);
             if (uOpticalGlow > 0.001) {
-                vec2 gOff = uTexelSize * (2.5 * resScale);
-                vec3 g1 = max(texture2D(uTexSampler, clamp(sampleUv + vec2(-gOff.x, -gOff.y), 0.0, 1.0)).rgb - 0.72, 0.0);
-                vec3 g2 = max(texture2D(uTexSampler, clamp(sampleUv + vec2( gOff.x, -gOff.y), 0.0, 1.0)).rgb - 0.72, 0.0);
-                vec3 g3 = max(texture2D(uTexSampler, clamp(sampleUv + vec2(-gOff.x,  gOff.y), 0.0, 1.0)).rgb - 0.72, 0.0);
-                vec3 g4 = max(texture2D(uTexSampler, clamp(sampleUv + vec2( gOff.x,  gOff.y), 0.0, 1.0)).rgb - 0.72, 0.0);
-                vec3 glow = ((g1 + g2 + g3 + g4) * 0.25) / 0.28;
-                finalRgb += glow * uOpticalGlow * 0.32;
+                vec2 r1 = uTexelSize * (4.0 * resScale);
+                vec2 r2 = uTexelSize * (9.5 * resScale);
+                vec3 b1 = (
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2(-r1.x, -r1.y), 0.0, 1.0)).rgb - 0.68, 0.0) +
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2( r1.x, -r1.y), 0.0, 1.0)).rgb - 0.68, 0.0) +
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2(-r1.x,  r1.y), 0.0, 1.0)).rgb - 0.68, 0.0) +
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2( r1.x,  r1.y), 0.0, 1.0)).rgb - 0.68, 0.0)
+                ) * 0.25;
+                vec3 b2 = (
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2( r2.x, 0.0), 0.0, 1.0)).rgb - 0.68, 0.0) +
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2(-r2.x, 0.0), 0.0, 1.0)).rgb - 0.68, 0.0) +
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2(0.0,  r2.y), 0.0, 1.0)).rgb - 0.68, 0.0) +
+                    max(texture2D(uTexSampler, clamp(sampleUv + vec2(0.0, -r2.y), 0.0, 1.0)).rgb - 0.68, 0.0)
+                ) * 0.25;
+                vec3 glow = ((b1 * 0.6 + b2 * 0.4)) / 0.32;
+                finalRgb += glow * uOpticalGlow * 0.36;
             }
             if (uFilmGrain > 0.001 && uHdrMode < 0.5) {
                 vec2 pxG = vTexSamplingCoord / max(uTexelSize, vec2(0.0001));
@@ -315,7 +332,10 @@ internal object UpscaleShaders {
                 vec3 shadShift = vec3(0.08, 0.02, -0.09) * uShadowWarmth * wShad;
                 vec3 midShift = vec3(0.05, -0.06, 0.05) * uMidtoneTint * wMid;
                 vec3 highShift = vec3(0.08, 0.03, -0.08) * uHighlightWarmth * wHigh;
-                finalRgb = clamp(finalRgb + shadShift + midShift + highShift, 0.0, 1.0);
+                finalRgb = max(finalRgb + shadShift + midShift + highShift, 0.0);
+                if (uHdrMode < 0.5) {
+                    finalRgb = min(finalRgb, 1.0);
+                }
             }
             if (uVignette > 0.001) {
                 vec2 vigUv = vTexSamplingCoord - 0.5;
