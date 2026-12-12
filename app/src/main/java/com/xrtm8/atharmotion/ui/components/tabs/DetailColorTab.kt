@@ -1,14 +1,11 @@
 package com.xrtm8.atharmotion.ui.components.tabs
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -29,6 +26,16 @@ import com.xrtm8.atharmotion.ui.components.StudioSlider
 import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 
+private data class ColorParamSpec(
+    val title: String,
+    val value: Float,
+    val range: ClosedFloatingPointRange<Float> = 0f..1f,
+    val isBipolar: Boolean = false,
+    val step: Float = 0.05f,
+    val defaultVal: Float = 0f,
+    val apply: (ExportOptions, Float) -> ExportOptions,
+)
+
 @Composable
 internal fun DetailAndColorDrawerContent(
     options: ExportOptions,
@@ -37,6 +44,7 @@ internal fun DetailAndColorDrawerContent(
 ) {
     val palette = LocalStudioPalette.current
     var subTab by remember { mutableIntStateOf(0) }
+    var selectedParamIdx by remember(subTab) { mutableIntStateOf(0) }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip(strings.tabEnhance, subTab == 0, { subTab = 0 }, Modifier.weight(1f))
@@ -44,46 +52,75 @@ internal fun DetailAndColorDrawerContent(
         ChoiceChip(if (strings.isArabic) "تأثيرات" else "FX", subTab == 2, { subTab = 2 }, Modifier.weight(1f))
     }
 
-    AnimatedContent(
-        targetState = subTab,
-        transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
-        label = "detail_color_subtab",
-    ) { activeSub ->
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (activeSub == 0) {
-                StudioSlider(strings.deblock, options.deblockStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, deblockStrength = v) } }, defaultValue = 0.12f)
-                StudioSlider(strings.denoise, options.denoiseStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, denoiseStrength = v) } }, defaultValue = 0.18f)
-                StudioSlider(strings.detailCas, options.detailStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, detailStrength = v) } }, defaultValue = 0.68f)
-                StudioSlider(strings.clarity, options.clarityStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, clarityStrength = v) } }, defaultValue = 0.34f)
-                StudioSlider(strings.vibrance, options.vibranceStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, vibranceStrength = v) } }, defaultValue = 0.16f)
-                StudioSlider(strings.filmGrain, options.filmGrainStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, filmGrainStrength = v) } }, defaultValue = 0f)
-                StudioSlider(strings.opticalGlow, options.opticalGlowStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, opticalGlowStrength = v) } }, defaultValue = 0f)
-            } else if (activeSub == 1) {
-                StudioSlider(strings.exposure, options.exposureStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, exposureStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-                StudioSlider(strings.warmth, options.warmthStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, warmthStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-                StudioSlider(strings.contrast, options.contrastStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, contrastStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0.10f)
-                StudioSlider(strings.shadows, options.shadowsStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, shadowsStrength = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-                StudioSlider(if (strings.isArabic) "دفء الظلال" else "Shadow Tone", options.shadowWarmth, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, shadowWarmth = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-                StudioSlider(if (strings.isArabic) "صبغة الوسط (Tint)" else "Midtone Tint", options.midtoneTint, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, midtoneTint = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-                StudioSlider(if (strings.isArabic) "دفء الإضاءات" else "Highlight Tone", options.highlightWarmth, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, highlightWarmth = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(strings.antiBandingLabel, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
-                    Switch(
-                        checked = options.antiBanding,
-                        onCheckedChange = { checked -> onUpdateOptions { it.copy(antiBanding = checked) } },
-                        colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
-                    )
-                }
-            } else {
-                StudioSlider(if (strings.isArabic) "تظليل الحواف (Vignette)" else "Vignette", options.vignetteStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, vignetteStrength = v) } }, defaultValue = 0f)
-                StudioSlider(if (strings.isArabic) "زجاج مموّج (Fluted Glass)" else "Fluted Glass", options.flutedGlassStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, flutedGlassStrength = v) } }, defaultValue = 0f)
-                StudioSlider(if (strings.isArabic) "تشويش رقمي (Glitch)" else "Glitch / RGB Shift", options.glitchStrength, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, glitchStrength = v) } }, defaultValue = 0f)
-                StudioSlider(if (strings.isArabic) "تلوين الظلال والإضاءات" else "Split Tone", options.splitToneWarmth, { v -> onUpdateOptions { it.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null, splitToneWarmth = v) } }, valueRange = -1f..1f, isBipolar = true, step = 0.08f, defaultValue = 0f)
+    val params = when (subTab) {
+        0 -> listOf(
+            ColorParamSpec(strings.detailCas, options.detailStrength, defaultVal = 0.68f) { o, v -> o.copy(detailStrength = v) },
+            ColorParamSpec(strings.clarity, options.clarityStrength, defaultVal = 0.34f) { o, v -> o.copy(clarityStrength = v) },
+            ColorParamSpec(strings.vibrance, options.vibranceStrength, defaultVal = 0.16f) { o, v -> o.copy(vibranceStrength = v) },
+            ColorParamSpec(strings.denoise, options.denoiseStrength, defaultVal = 0.18f) { o, v -> o.copy(denoiseStrength = v) },
+            ColorParamSpec(strings.deblock, options.deblockStrength, defaultVal = 0.12f) { o, v -> o.copy(deblockStrength = v) },
+            ColorParamSpec(strings.filmGrain, options.filmGrainStrength) { o, v -> o.copy(filmGrainStrength = v) },
+            ColorParamSpec(strings.opticalGlow, options.opticalGlowStrength) { o, v -> o.copy(opticalGlowStrength = v) },
+        )
+        1 -> listOf(
+            ColorParamSpec(strings.exposure, options.exposureStrength, -1f..1f, true, 0.08f, 0f) { o, v -> o.copy(exposureStrength = v) },
+            ColorParamSpec(strings.contrast, options.contrastStrength, -1f..1f, true, 0.08f, 0.10f) { o, v -> o.copy(contrastStrength = v) },
+            ColorParamSpec(strings.warmth, options.warmthStrength, -1f..1f, true, 0.08f, 0f) { o, v -> o.copy(warmthStrength = v) },
+            ColorParamSpec(strings.shadows, options.shadowsStrength, -1f..1f, true, 0.08f, 0f) { o, v -> o.copy(shadowsStrength = v) },
+            ColorParamSpec(if (strings.isArabic) "دفء الظلال" else "Shadow Tone", options.shadowWarmth, -1f..1f, true, 0.08f, 0f) { o, v -> o.copy(shadowWarmth = v) },
+            ColorParamSpec(if (strings.isArabic) "صبغة الوسط" else "Midtone Tint", options.midtoneTint, -1f..1f, true, 0.08f, 0f) { o, v -> o.copy(midtoneTint = v) },
+            ColorParamSpec(if (strings.isArabic) "دفء الإضاءات" else "Highlight Tone", options.highlightWarmth, -1f..1f, true, 0.08f, 0f) { o, v -> o.copy(highlightWarmth = v) },
+        )
+        else -> listOf(
+            ColorParamSpec(if (strings.isArabic) "تظليل الحواف" else "Vignette", options.vignetteStrength) { o, v -> o.copy(vignetteStrength = v) },
+            ColorParamSpec(if (strings.isArabic) "زجاج مموّج" else "Fluted Glass", options.flutedGlassStrength) { o, v -> o.copy(flutedGlassStrength = v) },
+            ColorParamSpec(if (strings.isArabic) "تشويش رقمي" else "Glitch", options.glitchStrength) { o, v -> o.copy(glitchStrength = v) },
+            ColorParamSpec(if (strings.isArabic) "تلوين الظلال" else "Split Tone", options.splitToneWarmth, -1f..1f, true, 0.08f, 0f) { o, v -> o.copy(splitToneWarmth = v) },
+        )
+    }
+
+    val active = params.getOrElse(selectedParamIdx) { params.first() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        params.forEachIndexed { idx, spec ->
+            ChoiceChip(
+                label = spec.title,
+                selected = idx == selectedParamIdx,
+                onClick = { selectedParamIdx = idx },
+            )
+        }
+    }
+
+    StudioSlider(
+        title = active.title,
+        value = active.value,
+        onValueChange = { v ->
+            onUpdateOptions { opts ->
+                active.apply(opts.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null), v)
             }
+        },
+        valueRange = active.range,
+        isBipolar = active.isBipolar,
+        step = active.step,
+        defaultValue = active.defaultVal,
+    )
+
+    if (subTab == 1) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(strings.antiBandingLabel, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+            Switch(
+                checked = options.antiBanding,
+                onCheckedChange = { checked -> onUpdateOptions { it.copy(antiBanding = checked) } },
+                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+            )
         }
     }
 }

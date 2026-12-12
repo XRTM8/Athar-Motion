@@ -71,11 +71,7 @@ fun TopStudioBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(palette.glass)
-            .border(0.5.dp, palette.border, RoundedCornerShape(20.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -123,11 +119,7 @@ fun TopStudioBar(
                 if (hasVideo) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.surface)
-                            .border(0.5.dp, palette.border, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 3.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         IconButton(
                             onClick = {
@@ -135,13 +127,13 @@ fun TopStudioBar(
                                 onUndo()
                             },
                             enabled = canUndo && !isLocked,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(30.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
                                 contentDescription = strings.undoLabel,
                                 tint = if (canUndo && !isLocked) palette.textPrimary else palette.textMuted.copy(alpha = 0.35f),
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                         IconButton(
@@ -150,13 +142,13 @@ fun TopStudioBar(
                                 onRedo()
                             },
                             enabled = canRedo && !isLocked,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(30.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Redo,
                                 contentDescription = strings.redoLabel,
                                 tint = if (canRedo && !isLocked) palette.textPrimary else palette.textMuted.copy(alpha = 0.35f),
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                         IconButton(
@@ -164,13 +156,13 @@ fun TopStudioBar(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleSafeZones()
                             },
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(30.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CropFree,
                                 contentDescription = strings.safeZones,
                                 tint = if (showSafeZones) palette.accentInk else palette.textSecondary,
-                                modifier = Modifier.size(13.dp),
+                                modifier = Modifier.size(15.dp),
                             )
                         }
                         IconButton(
@@ -178,13 +170,13 @@ fun TopStudioBar(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleCleanPreview()
                             },
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(30.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Visibility,
                                 contentDescription = strings.compare,
                                 tint = palette.textSecondary,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }

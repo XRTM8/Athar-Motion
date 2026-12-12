@@ -131,65 +131,21 @@ fun StudioSlider(
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(palette.surface)
-                    .border(0.5.dp, palette.border, RoundedCornerShape(9.dp))
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isModified) palette.accentSoft else palette.elevated)
+                    .pointerInput(Unit) {
+                        detectTapGestures(onDoubleTap = { triggerReset() })
+                    }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            val next = (value - step).coerceIn(valueRange.start, valueRange.endInclusive)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            currentOnChange(next)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Remove,
-                        contentDescription = decreaseDescription?.let { "$it $title" },
-                        tint = if (value > valueRange.start + 0.001f) palette.textSecondary else palette.textMuted,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-
                 Text(
                     text = displayText,
                     color = if (isModified) palette.accentInk else palette.textSecondary,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .pointerInput(Unit) {
-                            detectTapGestures(onDoubleTap = { triggerReset() })
-                        }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    fontWeight = FontWeight.SemiBold,
                 )
-
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            val next = (value + step).coerceIn(valueRange.start, valueRange.endInclusive)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            currentOnChange(next)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = increaseDescription?.let { "$it $title" },
-                        tint = if (value < valueRange.endInclusive - 0.001f) palette.textSecondary else palette.textMuted,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
             }
         }
 

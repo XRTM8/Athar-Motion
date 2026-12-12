@@ -99,25 +99,8 @@ internal fun PreviewScrubberBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth(0.96f)
-                .height(36.dp),
+                .height(34.dp),
         ) {
-            IconButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    val target = (exoPlayer.currentPosition - 1_000L).coerceAtLeast(0L)
-                    exoPlayer.seekTo(target)
-                    addedAudioPlayer.seekTo(target)
-                    positionMs = target
-                },
-                modifier = Modifier.size(30.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.FastRewind,
-                    contentDescription = strings.stepBack,
-                    tint = secondaryText,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
             IconButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -127,7 +110,9 @@ internal fun PreviewScrubberBar(
                     } else {
                         exoPlayer.play()
                         if (hasAddedAudio) {
-                            addedAudioPlayer.seekTo(exoPlayer.currentPosition.coerceAtLeast(0L))
+                            val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                            val audioDur = addedAudioPlayer.duration
+                            addedAudioPlayer.seekTo(if (audioDur > 0L) pos % audioDur else pos)
                             addedAudioPlayer.play()
                         }
                     }
@@ -138,24 +123,7 @@ internal fun PreviewScrubberBar(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (isPlaying) strings.pause else strings.play,
                     tint = accentText,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            IconButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    val target = (exoPlayer.currentPosition + 1_000L).coerceAtMost(total)
-                    exoPlayer.seekTo(target)
-                    addedAudioPlayer.seekTo(target)
-                    positionMs = target
-                },
-                modifier = Modifier.size(30.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.FastForward,
-                    contentDescription = strings.stepForward,
-                    tint = secondaryText,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             val progressFrac = (positionMs.toFloat() / total.toFloat()).coerceIn(0f, 1f)

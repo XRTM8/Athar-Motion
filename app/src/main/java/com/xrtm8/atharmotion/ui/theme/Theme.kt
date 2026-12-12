@@ -17,46 +17,46 @@ import androidx.compose.ui.unit.sp
 import com.xrtm8.atharmotion.R
 
 object StudioColors {
-    // Pure AMOLED Dark Surfaces (XRTM8 Obsidian)
-    val AmoledBlack = Color(0xFF000000)
-    val StudioBackground = Color(0xFF0A0B0E)
-    val StudioSurface = Color(0xFF14151B)
-    val StudioSurfaceElevated = Color(0xFF1E2028)
-    val StudioSurfaceActive = Color(0xFF282A36)
+    // Neutral Obsidian Surfaces (True Pro Studio Dark)
+    val AmoledBlack = Color(0xFF09090B)
+    val StudioBackground = Color(0xFF0E0E11)
+    val StudioSurface = Color(0xFF141418)
+    val StudioSurfaceElevated = Color(0xFF1D1D23)
+    val StudioSurfaceActive = Color(0xFF27272F)
 
-    // Pure AMOLED White Surfaces
-    val AmoledWhite = Color(0xFFFFFFFF)
-    val WhiteSurface = Color(0xFFF6F7F9)
-    val WhiteSurfaceElevated = Color(0xFFECEEF2)
-    val WhiteSurfaceActive = Color(0xFFDFE2E8)
+    // Clean Light Studio Surfaces
+    val AmoledWhite = Color(0xFFF8F8FA)
+    val WhiteSurface = Color(0xFFFFFFFF)
+    val WhiteSurfaceElevated = Color(0xFFF0F1F5)
+    val WhiteSurfaceActive = Color(0xFFE4E6ED)
 
     // Typography Hierarchy
-    val PureWhite = Color(0xFFF5F6F8)
-    val MutedWhite = Color(0xFFA1A3AF)
-    val SubtleGray = Color(0xFF858999)
+    val PureWhite = Color(0xFFF4F4F6)
+    val MutedWhite = Color(0xFF9E9FA9)
+    val SubtleGray = Color(0xFF747682)
 
-    val DarkText = Color(0xFF0F1014)
-    val DarkTextMuted = Color(0xFF5A606E)
-    val DarkTextSubtle = Color(0xFF666D7C)
+    val DarkText = Color(0xFF111115)
+    val DarkTextMuted = Color(0xFF5C5F6B)
+    val DarkTextSubtle = Color(0xFF787B87)
 
-    // Velvet Burgundy Luxury Accent
-    val BurgundyAccent = Color(0xFF9E1B42)
-    val BurgundyTextDark = Color(0xFFE86488)
-    val BurgundyDeep = Color(0xFF72142B)
-    val BurgundyWarm = Color(0xFF8B1538)
-    val BurgundyMuted = Color(0x299E1B42)
-    val BurgundyMutedLight = Color(0x1A72142B)
-    val BurgundyBorderActive = Color(0x73E86488)
-    val BurgundyBorderActiveLight = Color(0x7372142B)
-    val BurgundyGlow = Color(0xFF220810)
+    // Refined Crimson-Burgundy Accent (Reserved for primary CTAs & active states)
+    val BurgundyAccent = Color(0xFFB8254E)
+    val BurgundyTextDark = Color(0xFFE5688B)
+    val BurgundyDeep = Color(0xFF8C1938)
+    val BurgundyWarm = Color(0xFFA01E43)
+    val BurgundyMuted = Color(0x22B8254E)
+    val BurgundyMutedLight = Color(0x148C1938)
+    val BurgundyBorderActive = Color(0x80E5688B)
+    val BurgundyBorderActiveLight = Color(0x668C1938)
+    val BurgundyGlow = Color(0xFF171114)
 
-    // Borders & Glass
-    val StudioBorder = Color(0x14FFFFFF)
-    val StudioBorderSubtle = Color(0x24FFFFFF)
-    val WhiteBorder = Color(0x1A000000)
-    val WhiteBorderSubtle = Color(0x14000000)
-    val GlassBackground = Color(0xD90A0B0E)
-    val GlassBackgroundWhite = Color(0xF4FFFFFF)
+    // Subtle Hairline Borders & Glass
+    val StudioBorder = Color(0x0FFFFFFF)
+    val StudioBorderSubtle = Color(0x1AFFFFFF)
+    val WhiteBorder = Color(0x0F000000)
+    val WhiteBorderSubtle = Color(0x18000000)
+    val GlassBackground = Color(0xE6101014)
+    val GlassBackgroundWhite = Color(0xF5FFFFFF)
 
     // Functional Status
     val Success = Color(0xFF30D158)

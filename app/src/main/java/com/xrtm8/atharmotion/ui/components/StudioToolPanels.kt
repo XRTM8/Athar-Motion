@@ -102,12 +102,12 @@ fun StudioConsoleDrawer(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(palette.surface)
-            .border(0.75.dp, palette.border, RoundedCornerShape(20.dp))
+            .border(0.5.dp, palette.border, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(
             modifier = Modifier
@@ -181,9 +181,9 @@ fun StudioConsoleDrawer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(248.dp)
+                .height(216.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 8.dp),
+                .padding(bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AnimatedContent(

@@ -71,11 +71,8 @@ fun StudioDock(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(palette.glass)
-            .border(0.5.dp, palette.border, RoundedCornerShape(20.dp))
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .background(palette.surface)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {

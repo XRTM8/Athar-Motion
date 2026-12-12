@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -146,22 +147,24 @@ internal fun PresetsDrawerContent(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(92.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .widthIn(min = 84.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(if (selected) palette.accentSoft else palette.elevated)
-                    .border(
-                        width = if (selected) 1.5.dp else 0.75.dp,
-                        color = if (selected) palette.accentFill else palette.border,
-                        shape = RoundedCornerShape(12.dp),
+                    .then(
+                        if (selected) {
+                            Modifier.border(1.5.dp, palette.accentFill, RoundedCornerShape(10.dp))
+                        } else {
+                            Modifier
+                        },
                     )
                     .clickable { onApplyPreset(preset) }
-                    .padding(6.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(22.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(Brush.horizontalGradient(swatchColors)),
                 )
                 Spacer(modifier = Modifier.height(5.dp))
@@ -171,7 +174,7 @@ internal fun PresetsDrawerContent(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     color = if (selected && !palette.isLight) StudioColors.PureWhite else palette.textPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                 )
             }
         }

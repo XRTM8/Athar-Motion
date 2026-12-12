@@ -276,33 +276,25 @@ fun UpscaleHomeScreen(
                 }
             }
 
-            // 3. Athar-Matched HomeHeroCard (Primary CTA right under header)
+            // 3. Clean Pro Studio HomeHeroCard
             item {
-                val heroGrad = if (palette.isLight) {
-                    Brush.verticalGradient(listOf(StudioColors.WhiteSurface, StudioColors.WhiteSurfaceElevated))
-                } else {
-                    Brush.verticalGradient(listOf(StudioColors.BurgundyGlow, StudioColors.StudioSurface))
-                }
-                val heroBorder = if (palette.isLight) {
-                    Brush.horizontalGradient(listOf(palette.accentFill.copy(alpha = 0.5f), palette.border))
-                } else {
-                    Brush.horizontalGradient(listOf(palette.accentFill.copy(alpha = 0.7f), Color(0x33E02447)))
-                }
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(heroGrad)
-                        .border(1.dp, heroBorder, RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(palette.surface)
+                        .border(0.75.dp, palette.border, RoundedCornerShape(18.dp))
                         .padding(18.dp),
                 ) {
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(palette.accentFill),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -310,15 +302,15 @@ fun UpscaleHomeScreen(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = null,
                                     tint = StudioColors.PureWhite,
-                                    modifier = Modifier.size(24.dp),
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = strings.heroTitle,
                                     color = palette.textPrimary,
-                                    fontSize = 16.5.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
@@ -363,9 +355,8 @@ fun UpscaleHomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (selected) palette.accentFill else palette.recessed)
-                                        .border(0.5.dp, if (selected) palette.accentFill else palette.border, RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (selected) palette.accentFill else palette.elevated)
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSelectFormat(fmt)
@@ -421,13 +412,12 @@ fun UpscaleHomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(palette.recessed)
-                                .border(0.75.dp, palette.border, RoundedCornerShape(12.dp))
+                                .background(palette.elevated)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onPickImage()
                                 }
-                                .padding(vertical = 10.dp),
+                                .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -448,8 +438,8 @@ fun UpscaleHomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(palette.accentSoft)
-                            .border(0.75.dp, palette.borderActive, RoundedCornerShape(14.dp))
+                            .background(palette.surface)
+                            .border(0.5.dp, palette.border, RoundedCornerShape(14.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onResumeActive()
@@ -477,7 +467,7 @@ fun UpscaleHomeScreen(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = "\u2066${state.source.name}\u2069",
+                                    text = "\u2066${formatMs(state.source.durationMs)} · ${state.source.displayWidth}×${state.source.displayHeight} · ${state.source.name.substringBeforeLast('.')}\u2069",
                                     color = palette.textSecondary,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
@@ -495,7 +485,7 @@ fun UpscaleHomeScreen(
                 }
             }
 
-            if (state.options.atharProjectTitle != null) {
+            if (state.options.atharOverlayPath != null && state.options.atharOverlayEnabled && state.options.atharProjectTitle != null) {
                 item {
                     Row(
                         modifier = Modifier

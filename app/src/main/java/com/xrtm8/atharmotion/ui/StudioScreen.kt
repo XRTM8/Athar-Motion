@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -306,60 +307,69 @@ fun StudioScreen(
                                             text = "\u2066$fmtTxt · $outW×$outH\u2069",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.textPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(palette.surface)
-                                                .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
-                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            fontWeight = FontWeight.SemiBold,
                                         )
                                         val fpsVal = state.options.targetFps.fps ?: meta?.frameRate?.toInt() ?: 30
                                         Text(
                                             text = "\u2066${fpsVal}fps\u2069",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = palette.textSecondary,
+                                            color = palette.textMuted,
                                         )
                                     }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
+                                        if (!state.showResultPreview) {
+                                            IconButton(
+                                                onClick = onToggleSplitCompare,
+                                                enabled = !state.isLocked,
+                                                modifier = Modifier.size(28.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Compare,
+                                                    contentDescription = strings.compare,
+                                                    tint = if (state.splitCompareEnabled) palette.accentInk else palette.textSecondary,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
                                         if (state.options.textLayers.isNotEmpty()) {
                                             IconButton(
                                                 onClick = { showLayersDialog = true },
                                                 enabled = !state.isLocked,
-                                                modifier = Modifier.size(26.dp),
+                                                modifier = Modifier.size(28.dp),
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.FormatListBulleted,
+                                                    imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
                                                     contentDescription = if (strings.isArabic) "إدارة الطبقات" else "Manage Layers",
                                                     tint = palette.accentInk,
-                                                    modifier = Modifier.size(15.dp),
+                                                    modifier = Modifier.size(16.dp),
                                                 )
                                             }
                                         }
                                         IconButton(
                                             onClick = { onOpenSheet(StudioSheet.BATCH) },
                                             enabled = !state.isLocked,
-                                            modifier = Modifier.size(26.dp),
+                                            modifier = Modifier.size(28.dp),
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Layers,
                                                 contentDescription = strings.batchQueue,
                                                 tint = if (state.batchQueue.isNotEmpty()) palette.accentInk else palette.textSecondary,
-                                                modifier = Modifier.size(15.dp),
+                                                modifier = Modifier.size(16.dp),
                                             )
                                         }
                                         IconButton(
                                             onClick = onPickVideo,
                                             enabled = !state.isLocked,
-                                            modifier = Modifier.size(26.dp),
+                                            modifier = Modifier.size(28.dp),
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Add,
                                                 contentDescription = strings.replaceVideo,
                                                 tint = palette.textSecondary,
-                                                modifier = Modifier.size(16.dp),
+                                                modifier = Modifier.size(17.dp),
                                             )
                                         }
                                     }
