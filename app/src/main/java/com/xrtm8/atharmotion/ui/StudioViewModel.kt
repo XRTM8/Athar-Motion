@@ -146,7 +146,7 @@ data class StudioUiState(
     }
 }
 
-class StudioViewModel(
+class StudioViewModel @JvmOverloads constructor(
     application: Application,
     private val prefs: com.xrtm8.atharmotion.di.PreferencesGateway = PreferencesStore(application),
 ) : AndroidViewModel(application) {
