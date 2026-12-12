@@ -1,4 +1,4 @@
-package com.xrtm8.atharmotion.data
+﻿package com.xrtm8.atharmotion.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -53,11 +53,11 @@ data class SavedProjectSession(
     val rotationDegrees: Int,
 )
 
-class PreferencesStore(context: Context) {
+class PreferencesStore(context: Context) : com.xrtm8.atharmotion.di.PreferencesGateway {
     private val appContext = context.applicationContext
     private val store: DataStore<Preferences> = getOrCreateStore(appContext)
 
-    suspend fun preload() {
+    override suspend fun preload() {
         val loaded = runCatching { store.data.first() }.getOrElse { emptyPreferences() }
         synchronized(writeLock) {
             if (!hasPendingMutation) {
@@ -101,22 +101,22 @@ class PreferencesStore(context: Context) {
         mutate { it[KEY_FAVORITE_FONTS] = keys.joinToString("|") }
     }
 
-    fun loadLanguage(): AppLanguage {
+    override fun loadLanguage(): AppLanguage {
         val code = currentPrefs()[KEY_LANGUAGE] ?: AppLanguage.AR.code
         return AppLanguage.entries.firstOrNull { it.code == code } ?: AppLanguage.AR
     }
 
-    fun saveLanguage(language: AppLanguage) {
+    override fun saveLanguage(language: AppLanguage) {
         mutate { it[KEY_LANGUAGE] = language.code }
     }
 
-    fun loadAmoledWhite(): Boolean = currentPrefs()[KEY_AMOLED_WHITE] ?: false
+    override fun loadAmoledWhite(): Boolean = currentPrefs()[KEY_AMOLED_WHITE] ?: false
 
-    fun saveAmoledWhite(isWhite: Boolean) {
+    override fun saveAmoledWhite(isWhite: Boolean) {
         mutate { it[KEY_AMOLED_WHITE] = isWhite }
     }
 
-    fun lastUpdateCheckMs(): Long = currentPrefs()[KEY_LAST_UPDATE_CHECK] ?: 0L
+    override fun lastUpdateCheckMs(): Long = currentPrefs()[KEY_LAST_UPDATE_CHECK] ?: 0L
 
     fun saveLastUpdateCheckMs(timestampMs: Long) {
         mutate { it[KEY_LAST_UPDATE_CHECK] = timestampMs }
@@ -128,7 +128,7 @@ class PreferencesStore(context: Context) {
         mutate { it[KEY_DISMISSED_UPDATE_VER] = versionCode }
     }
 
-    fun loadOptions(): ExportOptions {
+    override fun loadOptions(): ExportOptions {
         val p = currentPrefs()
         val loadedPreset = enumValueOrDefault(p[KEY_PRESET], EnhancementPreset.NATURAL)
         val base = ExportOptions(
@@ -179,7 +179,7 @@ class PreferencesStore(context: Context) {
         return if (loadedPreset != EnhancementPreset.CUSTOM) base.withPreset(loadedPreset) else base
     }
 
-    fun saveOptions(options: ExportOptions) {
+    override fun saveOptions(options: ExportOptions) {
         mutate { p ->
             p[KEY_PLATFORM] = options.platform.name
             p[KEY_POST_FORMAT] = options.postFormat.name
@@ -227,7 +227,7 @@ class PreferencesStore(context: Context) {
         }
     }
 
-    fun saveProjectSession(session: SavedProjectSession?) {
+    override fun saveProjectSession(session: SavedProjectSession?) {
         mutate { p ->
             if (session == null) {
                 p.remove(KEY_SESSION_URI)
@@ -247,7 +247,7 @@ class PreferencesStore(context: Context) {
         }
     }
 
-    fun loadProjectSession(): SavedProjectSession? {
+    override fun loadProjectSession(): SavedProjectSession? {
         val p = currentPrefs()
         val uri = p[KEY_SESSION_URI]?.takeIf { it.isNotBlank() } ?: return null
         val endRaw = p[KEY_SESSION_TRIM_END] ?: -1L
@@ -261,7 +261,7 @@ class PreferencesStore(context: Context) {
         )
     }
 
-    fun loadCustomPresets(): List<CustomPreset> {
+    override fun loadCustomPresets(): List<CustomPreset> {
         val raw = currentPrefs()[KEY_CUSTOM_PRESETS_JSON] ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
@@ -292,7 +292,7 @@ class PreferencesStore(context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    fun saveCustomPresets(presets: List<CustomPreset>) {
+    override fun saveCustomPresets(presets: List<CustomPreset>) {
         val arr = JSONArray()
         presets.forEach { preset ->
             arr.put(
@@ -409,7 +409,7 @@ class PreferencesStore(context: Context) {
         mutate { it[KEY_BATCH_QUEUE_JSON] = arr.toString() }
     }
 
-    fun loadSavedProjects(): List<SavedProjectEntry> {
+    override fun loadSavedProjects(): List<SavedProjectEntry> {
         val raw = currentPrefs()[KEY_SAVED_PROJECTS_JSON] ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
@@ -432,7 +432,7 @@ class PreferencesStore(context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    fun saveSavedProjects(entries: List<SavedProjectEntry>) {
+    override fun saveSavedProjects(entries: List<SavedProjectEntry>) {
         val arr = JSONArray()
         entries.take(24).forEach { entry ->
             arr.put(
@@ -452,101 +452,9 @@ class PreferencesStore(context: Context) {
         mutate { it[KEY_SAVED_PROJECTS_JSON] = arr.toString() }
     }
 
-    fun encodeOptionsSnapshot(options: ExportOptions): String {
-        return JSONObject().apply {
-            put("platform", options.platform.name)
-            put("postFormat", options.postFormat.name)
-            put("quality", options.quality.name)
-            put("framing", options.framing.name)
-            put("resolution", options.resolution.name)
-            put("codec", options.codec.name)
-            put("targetFps", options.targetFps.name)
-            put("preset", options.preset.name)
-            put("deblock", options.deblockStrength.toDouble().finiteOr())
-            put("denoise", options.denoiseStrength.toDouble().finiteOr())
-            put("detail", options.detailStrength.toDouble().finiteOr())
-            put("clarity", options.clarityStrength.toDouble().finiteOr())
-            put("vibrance", options.vibranceStrength.toDouble().finiteOr())
-            put("exposure", options.exposureStrength.toDouble().finiteOr())
-            put("warmth", options.warmthStrength.toDouble().finiteOr())
-            put("contrast", options.contrastStrength.toDouble().finiteOr())
-            put("shadows", options.shadowsStrength.toDouble().finiteOr())
-            put("filmGrain", options.filmGrainStrength.toDouble().finiteOr())
-            put("opticalGlow", options.opticalGlowStrength.toDouble().finiteOr())
-            put("vignette", options.vignetteStrength.toDouble().finiteOr())
-            put("glitch", options.glitchStrength.toDouble().finiteOr())
-            put("flutedGlass", options.flutedGlassStrength.toDouble().finiteOr())
-            put("splitTone", options.splitToneWarmth.toDouble().finiteOr())
-            put("gradientScrim", options.gradientScrimStrength.toDouble().finiteOr())
-            put("cinemaMask", options.cinemaMaskMode.name)
-            put("kenBurns", options.kenBurnsMode.name)
-            put("atmosphereMask", options.atmosphereMask.name)
-            put("atmosphereMaskOpacity", options.atmosphereMaskOpacity.toDouble().finiteOr(0.7))
-            put("proceduralPattern", options.proceduralPattern.name)
-            put("proceduralPatternAlpha", options.proceduralPatternAlpha.toDouble().finiteOr(0.25))
-            put("textLayers", TextLayerJsonCodec.encode(options.textLayers))
-            put("trimStartMs", options.trimStartMs)
-            options.trimEndMs?.let { put("trimEndMs", it) }
-            put("cropOffsetX", options.cropOffsetX.toDouble().finiteOr())
-            put("cropOffsetY", options.cropOffsetY.toDouble().finiteOr())
-            put("rotationDegrees", options.rotationDegrees)
-            put("flipHorizontal", options.flipHorizontal)
-            put("playbackSpeed", options.playbackSpeed.toDouble().finiteOr(1.0))
-            options.addedAudioUriString?.let { put("addedAudioUri", it) }
-            options.addedAudioName?.let { put("addedAudioName", it) }
-            put("replaceOriginalAudio", options.replaceOriginalAudio)
-        }.toString()
-    }
+    override fun encodeOptionsSnapshot(options: ExportOptions): String = OptionsJsonCodec.encode(options)
 
-    fun decodeOptionsSnapshot(raw: String?, fallback: ExportOptions): ExportOptions? {
-        if (raw.isNullOrBlank()) return null
-        return runCatching {
-            val o = JSONObject(raw)
-            fallback.copy(
-                platform = enumValueOrDefault(o.optString("platform"), fallback.platform),
-                postFormat = enumValueOrDefault(o.optString("postFormat"), fallback.postFormat),
-                quality = enumValueOrDefault(o.optString("quality"), fallback.quality),
-                framing = enumValueOrDefault(o.optString("framing"), fallback.framing),
-                resolution = enumValueOrDefault(o.optString("resolution"), fallback.resolution),
-                codec = enumValueOrDefault(o.optString("codec"), fallback.codec),
-                targetFps = enumValueOrDefault(o.optString("targetFps"), fallback.targetFps),
-                preset = enumValueOrDefault(o.optString("preset"), fallback.preset),
-                deblockStrength = o.optDouble("deblock", fallback.deblockStrength.toDouble()).toFloat(),
-                denoiseStrength = o.optDouble("denoise", fallback.denoiseStrength.toDouble()).toFloat(),
-                detailStrength = o.optDouble("detail", fallback.detailStrength.toDouble()).toFloat(),
-                clarityStrength = o.optDouble("clarity", fallback.clarityStrength.toDouble()).toFloat(),
-                vibranceStrength = o.optDouble("vibrance", fallback.vibranceStrength.toDouble()).toFloat(),
-                exposureStrength = o.optDouble("exposure", fallback.exposureStrength.toDouble()).toFloat(),
-                warmthStrength = o.optDouble("warmth", fallback.warmthStrength.toDouble()).toFloat(),
-                contrastStrength = o.optDouble("contrast", fallback.contrastStrength.toDouble()).toFloat(),
-                shadowsStrength = o.optDouble("shadows", fallback.shadowsStrength.toDouble()).toFloat(),
-                filmGrainStrength = o.optDouble("filmGrain", fallback.filmGrainStrength.toDouble()).toFloat(),
-                opticalGlowStrength = o.optDouble("opticalGlow", fallback.opticalGlowStrength.toDouble()).toFloat(),
-                vignetteStrength = o.optDouble("vignette", fallback.vignetteStrength.toDouble()).toFloat(),
-                glitchStrength = o.optDouble("glitch", fallback.glitchStrength.toDouble()).toFloat(),
-                flutedGlassStrength = o.optDouble("flutedGlass", fallback.flutedGlassStrength.toDouble()).toFloat(),
-                splitToneWarmth = o.optDouble("splitTone", fallback.splitToneWarmth.toDouble()).toFloat(),
-                gradientScrimStrength = o.optDouble("gradientScrim", fallback.gradientScrimStrength.toDouble()).toFloat(),
-                cinemaMaskMode = enumValueOrDefault(o.optString("cinemaMask"), fallback.cinemaMaskMode),
-                kenBurnsMode = enumValueOrDefault(o.optString("kenBurns"), fallback.kenBurnsMode),
-                atmosphereMask = enumValueOrDefault(o.optString("atmosphereMask"), fallback.atmosphereMask),
-                atmosphereMaskOpacity = o.optDouble("atmosphereMaskOpacity", 0.7).toFloat().coerceIn(0.1f, 1f),
-                proceduralPattern = enumValueOrDefault(o.optString("proceduralPattern"), fallback.proceduralPattern),
-                proceduralPatternAlpha = o.optDouble("proceduralPatternAlpha", 0.25).toFloat().coerceIn(0.05f, 1f),
-                textLayers = TextLayerJsonCodec.decode(o.optString("textLayers", "")),
-                trimStartMs = o.optLong("trimStartMs", 0L).coerceAtLeast(0L),
-                trimEndMs = if (!o.isNull("trimEndMs")) o.optLong("trimEndMs") else null,
-                cropOffsetX = o.optDouble("cropOffsetX", 0.0).toFloat(),
-                cropOffsetY = o.optDouble("cropOffsetY", 0.0).toFloat(),
-                rotationDegrees = o.optInt("rotationDegrees", 0),
-                flipHorizontal = o.optBoolean("flipHorizontal", false),
-                playbackSpeed = o.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.5f, 2f),
-                addedAudioUriString = o.optString("addedAudioUri", "").takeIf { it.isNotBlank() },
-                addedAudioName = o.optString("addedAudioName", "").takeIf { it.isNotBlank() },
-                replaceOriginalAudio = o.optBoolean("replaceOriginalAudio", false),
-            )
-        }.getOrNull()
-    }
+    override fun decodeOptionsSnapshot(raw: String?, fallback: ExportOptions): ExportOptions? = OptionsJsonCodec.decode(raw, fallback)
 
     private fun Double.finiteOr(fallback: Double = 0.0): Double = if (isFinite()) this else fallback
 

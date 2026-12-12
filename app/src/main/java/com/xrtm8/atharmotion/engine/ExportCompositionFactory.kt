@@ -130,16 +130,7 @@ object ExportCompositionFactory {
 
         val addedAudioUri = plan.addedAudioUriString
         if (!plan.muteAudio && !addedAudioUri.isNullOrBlank()) {
-            val actualAudioDurMs = runCatching {
-                val retriever = android.media.MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, addedAudioUri.toUri())
-                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
-                        ?.toLongOrNull() ?: 0L
-                } finally {
-                    runCatching { retriever.release() }
-                }
-            }.getOrDefault(0L)
+            val actualAudioDurMs = MediaRetrieverHelper.extractDurationMs(context, addedAudioUri.toUri())
             if (actualAudioDurMs > 0L) {
                 val rawStart = plan.addedAudioStartMs.coerceAtLeast(0L)
                 val maxStart = (actualAudioDurMs - 200L).coerceAtLeast(0L)

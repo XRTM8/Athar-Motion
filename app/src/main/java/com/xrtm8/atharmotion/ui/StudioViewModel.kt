@@ -145,11 +145,13 @@ data class StudioUiState(
     }
 }
 
-class StudioViewModel(application: Application) : AndroidViewModel(application) {
-    private val prefs = PreferencesStore(application)
+class StudioViewModel(
+    application: Application,
+    private val prefs: com.xrtm8.atharmotion.di.PreferencesGateway = PreferencesStore(application),
+) : AndroidViewModel(application) {
     val liveShaderParams = AtomicReference(LiveShaderParams())
-    private val undoStack = ArrayDeque<ExportOptions>()
-    private val redoStack = ArrayDeque<ExportOptions>()
+    private val history = com.xrtm8.atharmotion.ui.state.UndoHistoryManager<ExportOptions>(25)
+    private val libraryCoordinator = com.xrtm8.atharmotion.ui.state.ProjectLibraryCoordinator(prefs)
     private val optionsLock = Any()
     private val pendingExternalAthar = AtomicBoolean(false)
     private var snapshotStatusJob: kotlinx.coroutines.Job? = null
@@ -157,7 +159,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
-    private val updateController = UpdateController(application, prefs, viewModelScope, _uiState)
+    private val updateController = UpdateController(application, prefs as PreferencesStore, viewModelScope, _uiState)
     private val batchController = BatchQueueController(application, viewModelScope, _uiState)
 
     init {
@@ -426,34 +428,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveCustomPreset(rawName: String) {
-        val name = rawName.trim().take(24)
-        if (name.isBlank()) return
         val opts = _uiState.value.options
-        val presetId = UUID.randomUUID().toString()
-        val preset = CustomPreset(
-            id = presetId,
-            name = name,
-            deblockStrength = opts.deblockStrength,
-            denoiseStrength = opts.denoiseStrength,
-            detailStrength = opts.detailStrength,
-            clarityStrength = opts.clarityStrength,
-            vibranceStrength = opts.vibranceStrength,
-            exposureStrength = opts.exposureStrength,
-            warmthStrength = opts.warmthStrength,
-            contrastStrength = opts.contrastStrength,
-            shadowsStrength = opts.shadowsStrength,
-            filmGrainStrength = opts.filmGrainStrength,
-            opticalGlowStrength = opts.opticalGlowStrength,
-            vignetteStrength = opts.vignetteStrength,
-            glitchStrength = opts.glitchStrength,
-            flutedGlassStrength = opts.flutedGlassStrength,
-            splitToneWarmth = opts.splitToneWarmth,
-        )
+        val preset = libraryCoordinator.buildCustomPreset(rawName, opts) ?: return
         synchronized(optionsLock) {
             _uiState.update { state ->
-                val next = (listOf(preset) + state.customPresets).take(12)
-                prefs.saveCustomPresets(next)
-                val nextOpts = state.options.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = presetId)
+                val next = libraryCoordinator.addCustomPreset(state.customPresets, preset)
+                val nextOpts = state.options.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = preset.id)
                 prefs.saveOptions(nextOpts)
                 syncShaderParams(nextOpts, state.splitCompareEnabled, state.splitPosition, state.showResultPreview, state.isHoldComparingOriginal, state.simulateCompression)
                 state.copy(customPresets = next, options = nextOpts)
@@ -464,8 +444,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteCustomPreset(id: String) {
         synchronized(optionsLock) {
             _uiState.update { state ->
-                val next = state.customPresets.filterNot { it.id == id }
-                prefs.saveCustomPresets(next)
+                val next = libraryCoordinator.deleteCustomPreset(state.customPresets, id)
                 val nextOpts = if (state.options.activeCustomPresetId == id) {
                     state.options.copy(activeCustomPresetId = null).also { prefs.saveOptions(it) }
                 } else {
@@ -516,9 +495,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             if (state.isLocked) return
             val updated = transform(state.options).normalizedForPlatform(state.capabilities)
             if (updated == state.options) return
-            if (undoStack.size >= 25) undoStack.removeFirst()
-            undoStack.addLast(state.options)
-            redoStack.clear()
+            history.record(state.options)
             applyOptionsState(state, updated)
         }
     }
@@ -526,9 +503,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun undo() {
         synchronized(optionsLock) {
             val state = _uiState.value
-            if (state.isLocked || undoStack.isEmpty()) return
-            val previous = undoStack.removeLast()
-            redoStack.addLast(state.options)
+            if (state.isLocked) return
+            val previous = history.undo(state.options) ?: return
             applyOptionsState(state, previous.normalizedForPlatform(state.capabilities))
         }
     }
@@ -536,9 +512,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun redo() {
         synchronized(optionsLock) {
             val state = _uiState.value
-            if (state.isLocked || redoStack.isEmpty()) return
-            val next = redoStack.removeLast()
-            undoStack.addLast(state.options)
+            if (state.isLocked) return
+            val next = history.redo(state.options) ?: return
             applyOptionsState(state, next.normalizedForPlatform(state.capabilities))
         }
     }
@@ -566,29 +541,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             state.simulateCompression,
         )
         val updatedProjects = state.source?.let { src ->
-            val snapshot = prefs.encodeOptionsSnapshot(updated)
-            val existing = state.savedProjects
-            val idx = activeSavedProjectId?.let { aid -> existing.indexOfFirst { it.id == aid } }
-                ?.takeIf { it >= 0 }
-                ?: existing.indexOfFirst { it.uriString == src.uriString }
-            if (idx >= 0) {
-                existing.mapIndexed { i, entry ->
-                    if (i == idx) {
-                        entry.copy(
-                            updatedAtMs = System.currentTimeMillis(),
-                            postFormat = updated.postFormat,
-                            preset = updated.preset,
-                            textLayerCount = updated.textLayers.size,
-                            isImageSource = src.isImageSource,
-                            optionsSnapshotJson = snapshot,
-                        )
-                    } else {
-                        entry
-                    }
-                }.also { prefs.saveSavedProjects(it) }
-            } else {
-                existing
-            }
+            libraryCoordinator.updateExistingProjectSnapshot(state.savedProjects, activeSavedProjectId, src, updated)
         } ?: state.savedProjects
         _uiState.update {
             val validSelectedTextId = it.selectedTextLayerId?.takeIf { id ->
@@ -598,8 +551,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 options = updated,
                 savedProjects = updatedProjects,
                 selectedTextLayerId = validSelectedTextId,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty(),
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
             )
         }
     }
@@ -876,8 +829,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             pendingExternalAthar.set(true)
             ExportRepository.resetIfTerminal()
             synchronized(optionsLock) {
-                undoStack.clear()
-                redoStack.clear()
+                history.clear()
             }
             prefs.saveProjectSession(null)
             _uiState.update { state ->
@@ -922,8 +874,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (fromExternalIntent) {
                     synchronized(optionsLock) {
-                        undoStack.clear()
-                        redoStack.clear()
+                        history.clear()
                     }
                     val fallbackImagePath = project.thumbnailPngPath ?: project.overlayPngPath
                     val imageSourceMeta = if (fallbackImagePath != null) {
@@ -1025,8 +976,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             result.onSuccess { (caps, meta, persistable) ->
                 ExportRepository.resetIfTerminal()
                 synchronized(optionsLock) {
-                    undoStack.clear()
-                    redoStack.clear()
+                    history.clear()
                 }
                 _uiState.update { state ->
                     val nextOptions = (restoredOptions ?: state.options.copy(
@@ -1144,32 +1094,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun renameSavedProject(projectId: String, newTitle: String) {
-        val trimmed = newTitle.trim()
-        if (trimmed.isEmpty()) return
-        val updated = _uiState.value.savedProjects.map { entry ->
-            if (entry.id == projectId) entry.copy(title = trimmed, updatedAtMs = System.currentTimeMillis()) else entry
-        }
-        prefs.saveSavedProjects(updated)
+        val updated = libraryCoordinator.renameProject(_uiState.value.savedProjects, projectId, newTitle) ?: return
         _uiState.update { it.copy(savedProjects = updated) }
     }
 
     fun duplicateSavedProject(projectId: String) {
-        val current = _uiState.value.savedProjects
-        val target = current.firstOrNull { it.id == projectId } ?: return
-        val suffix = if (_uiState.value.language == AppLanguage.AR) " (نسخة)" else " (Copy)"
-        val copyEntry = target.copy(
-            id = java.util.UUID.randomUUID().toString(),
-            title = "${target.title}$suffix",
-            updatedAtMs = System.currentTimeMillis(),
-        )
-        val updated = (listOf(copyEntry) + current).take(24)
-        prefs.saveSavedProjects(updated)
+        val updated = libraryCoordinator.duplicateProject(_uiState.value.savedProjects, projectId, _uiState.value.language) ?: return
         _uiState.update { it.copy(savedProjects = updated) }
     }
 
     fun deleteSavedProject(projectId: String) {
-        val updated = _uiState.value.savedProjects.filterNot { it.id == projectId }
-        prefs.saveSavedProjects(updated)
+        val updated = libraryCoordinator.deleteProject(_uiState.value.savedProjects, projectId)
         _uiState.update { it.copy(savedProjects = updated) }
     }
 
@@ -1212,8 +1147,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 ExportRepository.resetIfTerminal()
                 synchronized(optionsLock) {
-                    undoStack.clear()
-                    redoStack.clear()
+                    history.clear()
                 }
                 _uiState.update { state ->
                     val base = initialPreset?.let { state.options.withPreset(it) } ?: state.options
@@ -1437,6 +1371,51 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun shareAppWithFriends() {
         MediaShareHelper.shareAppWithFriends(getApplication())
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    fun dispatch(action: com.xrtm8.atharmotion.ui.state.StudioAction) {
+        when (action) {
+            is com.xrtm8.atharmotion.ui.state.StudioAction.NavigateHome -> navigateToHome()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ToggleTheme -> toggleTheme()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.Undo -> undo()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.Redo -> redo()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ToggleSafeZones -> toggleSafeZones()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ToggleSplitCompare -> toggleSplitCompare()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ToggleSimulateCompression -> toggleSimulateCompression()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ToggleZoom -> toggleZoom()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.SetShowResult -> setShowResultPreview(action.show)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.SelectDockTab -> selectDockTab(action.tab)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.CloseDrawer -> closeDrawer()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.OpenSheet -> openSheet(action.sheet)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.DismissSheet -> closeSheet()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.DismissError -> dismissError()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.UpdateOptions -> updateOptions(action.transform)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ApplyPreset -> applyPreset(action.preset)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ApplyCustomPreset -> applyCustomPreset(action.custom)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.SaveCustomPreset -> saveCustomPreset(action.name)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.DeleteCustomPreset -> deleteCustomPreset(action.id)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ResetFilters -> resetEnhancementDefaults()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.StartExport -> startExport()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.CancelExport -> cancelExport()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ExportBundle -> exportSocialBundle()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.SelectTextLayer -> selectTextLayer(action.id)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.MoveTextLayer -> moveTextLayer(action.id, action.normX, action.normY)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.RotateFrame -> rotateFrame90()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ClearAudioTrack -> clearAddedAudioTrack()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.SeekPreview -> requestPreviewSeek(action.positionMs)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.SetImageDurationMs -> setImageDurationMs(action.durationMs)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.RemoveExtraClip -> removeExtraClip(action.index)
+            is com.xrtm8.atharmotion.ui.state.StudioAction.DetachAtharOverlay -> detachAtharOverlay()
+            is com.xrtm8.atharmotion.ui.state.StudioAction.OpenRecent -> {
+                if (!MediaShareHelper.openVideoUri(getApplication(), action.item.uriString)) {
+                    _uiState.update { it.copy(error = AppError.NoVideoPlayerFound) }
+                }
+            }
+            is com.xrtm8.atharmotion.ui.state.StudioAction.ShareRecent -> {
+                MediaShareHelper.shareVideoUri(getApplication(), action.item.uriString, action.item.name)
+            }
+        }
     }
 
     private fun syncShaderParams(

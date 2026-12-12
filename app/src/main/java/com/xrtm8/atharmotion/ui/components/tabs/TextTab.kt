@@ -1,4 +1,4 @@
-package com.xrtm8.atharmotion.ui.components.tabs
+﻿package com.xrtm8.atharmotion.ui.components.tabs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,7 +88,7 @@ internal fun TextLayersDrawerContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (strings.isArabic) "طبقات النص" else "Text Layers",
+            text = if (strings.isArabic) "Ø·Ø¨Ù‚Ø§Øª Ø§Ù„Ù†Øµ" else "Text Layers",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textSecondary,
         )
@@ -105,7 +105,7 @@ internal fun TextLayersDrawerContent(
             ) {
                 Icon(Icons.Rounded.FontDownload, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(14.dp))
                 Text(
-                    text = if (strings.isArabic) "استيراد خط" else "Font",
+                    text = if (strings.isArabic) "Ø§Ø³ØªÙŠØ±Ø§Ø¯ Ø®Ø·" else "Font",
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textPrimary,
                 )
@@ -118,7 +118,7 @@ internal fun TextLayersDrawerContent(
                     .background(palette.accentFill)
                     .clickable {
                         val created = VideoTextLayer(
-                            text = if (strings.isArabic) "اكتب نصك هنا" else "Your text here",
+                            text = if (strings.isArabic) "Ø§ÙƒØªØ¨ Ù†ØµÙƒ Ù‡Ù†Ø§" else "Your text here",
                         )
                         onUpdateOptions { it.copy(textLayers = it.textLayers + created) }
                         onSelectTextLayer(created.id)
@@ -127,7 +127,7 @@ internal fun TextLayersDrawerContent(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = StudioColors.PureWhite, modifier = Modifier.size(14.dp))
                 Text(
-                    text = if (strings.isArabic) "إضافة نص" else "Add Text",
+                    text = if (strings.isArabic) "Ø¥Ø¶Ø§ÙØ© Ù†Øµ" else "Add Text",
                     style = MaterialTheme.typography.labelSmall,
                     color = StudioColors.PureWhite,
                     fontWeight = FontWeight.Bold,
@@ -148,7 +148,7 @@ internal fun TextLayersDrawerContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "${strings.atharOverlayLabel}${options.atharProjectTitle?.let { " · \u2066$it\u2069" } ?: ""}",
+                text = "${strings.atharOverlayLabel}${options.atharProjectTitle?.let { " Â· \u2066$it\u2069" } ?: ""}",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textPrimary,
                 maxLines = 1,
@@ -169,7 +169,7 @@ internal fun TextLayersDrawerContent(
     if (layers.isEmpty()) {
         Text(
             text = if (strings.isArabic) {
-                "أضف نصاً عربياً أو إنجليزياً فوق الفيديو، واسحبه للمكان المطلوب مع خطوط المحاذاة."
+                "Ø£Ø¶Ù Ù†ØµØ§Ù‹ Ø¹Ø±Ø¨ÙŠØ§Ù‹ Ø£Ùˆ Ø¥Ù†Ø¬Ù„ÙŠØ²ÙŠØ§Ù‹ ÙÙˆÙ‚ Ø§Ù„ÙÙŠØ¯ÙŠÙˆØŒ ÙˆØ§Ø³Ø­Ø¨Ù‡ Ù„Ù„Ù…ÙƒØ§Ù† Ø§Ù„Ù…Ø·Ù„ÙˆØ¨ Ù…Ø¹ Ø®Ø·ÙˆØ· Ø§Ù„Ù…Ø­Ø§Ø°Ø§Ø©."
             } else {
                 "Add text overlays above your video and drag them into position with snap guides."
             },
@@ -237,263 +237,16 @@ internal fun TextLayersDrawerContent(
     var draftText by remember(current.id, current.text) { mutableStateOf(current.text) }
 
     if (showColorPickerDialog) {
-        val initialHsv = remember(current.colorArgb) {
-            FloatArray(3).also { android.graphics.Color.colorToHSV(current.colorArgb, it) }
-        }
-        var hue by remember(current.id) { androidx.compose.runtime.mutableFloatStateOf(initialHsv[0]) }
-        var sat by remember(current.id) { androidx.compose.runtime.mutableFloatStateOf(initialHsv[1]) }
-        var value by remember(current.id) { androidx.compose.runtime.mutableFloatStateOf(initialHsv[2]) }
-        val previewArgb = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value))
-        AlertDialog(
-            onDismissRequest = { showColorPickerDialog = false },
-            containerColor = palette.surface,
-            title = {
-                Text(
-                    text = if (strings.isArabic) "لون النص المخصص" else "Custom Text Color",
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(previewArgb))
-                            .border(1.dp, palette.border, RoundedCornerShape(10.dp)),
-                    )
-                    StudioSlider(
-                        title = if (strings.isArabic) "درجة اللون" else "Hue",
-                        value = hue / 360f,
-                        onValueChange = { hue = (it * 360f).coerceIn(0f, 360f) },
-                        defaultValue = 0f,
-                    )
-                    StudioSlider(
-                        title = if (strings.isArabic) "التشبع" else "Saturation",
-                        value = sat,
-                        onValueChange = { sat = it.coerceIn(0f, 1f) },
-                        defaultValue = 0.8f,
-                    )
-                    StudioSlider(
-                        title = if (strings.isArabic) "الإضاءة" else "Brightness",
-                        value = value,
-                        onValueChange = { value = it.coerceIn(0.05f, 1f) },
-                        defaultValue = 1f,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        updateActive { it.copy(colorArgb = previewArgb) }
-                        showColorPickerDialog = false
-                    },
-                ) {
-                    Text(if (strings.isArabic) "تطبيق" else "Apply", color = palette.accentInk, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showColorPickerDialog = false }) {
-                    Text(strings.cancel, color = palette.textSecondary)
-                }
-            },
-        )
+        TextColorPickerDialog(current.id, current.colorArgb, strings, onApply = { argb -> updateActive { it.copy(colorArgb = argb) }; showColorPickerDialog = false }, onDismiss = { showColorPickerDialog = false })
     }
-
     if (showFontBrowserDialog) {
-        val filteredFonts = remember(sortedFonts, fontSearchQuery) {
-            val q = fontSearchQuery.trim().lowercase()
-            if (q.isBlank()) sortedFonts else sortedFonts.filter {
-                it.displayName.lowercase().contains(q) || it.displayNameAr.contains(q)
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { showFontBrowserDialog = false },
-            containerColor = palette.surface,
-            title = {
-                Text(
-                    text = if (strings.isArabic) "كافة الخطوط العربية (${sortedFonts.size})" else "All Fonts (${sortedFonts.size})",
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = fontSearchQuery,
-                        onValueChange = { fontSearchQuery = it },
-                        placeholder = { Text(if (strings.isArabic) "ابحث عن خط..." else "Search fonts...", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        filteredFonts.chunked(2).forEach { pair ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                pair.forEach { font ->
-                                    val selected = current.fontKey == font.key
-                                    val isFav = font.key in favoriteFonts
-                                    val fontFamily = remember(font.key) {
-                                        FontFamily(VideoFontManager.resolveTypeface(context, font.key))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (selected) palette.accentFill else palette.elevated)
-                                            .border(0.75.dp, if (selected) palette.accentFill else palette.border, RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                updateActive { it.copy(fontKey = font.key) }
-                                                showFontBrowserDialog = false
-                                            }
-                                            .padding(10.dp),
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                val next = if (isFav) favoriteFonts - font.key else favoriteFonts + font.key
-                                                favoriteFonts = next
-                                                prefs.saveFavoriteFonts(next)
-                                            },
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .size(22.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isFav) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                                contentDescription = null,
-                                                tint = if (isFav) Color(0xFFF5C542) else if (selected) StudioColors.PureWhite else palette.textMuted,
-                                                modifier = Modifier.size(14.dp),
-                                            )
-                                        }
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Text(
-                                                text = if (strings.isArabic) "أثر يبقى" else "Athar",
-                                                fontFamily = fontFamily,
-                                                color = if (selected) StudioColors.PureWhite else palette.textPrimary,
-                                                fontSize = 16.sp,
-                                                maxLines = 1,
-                                            )
-                                            Text(
-                                                text = if (strings.isArabic) font.displayNameAr else font.displayName,
-                                                color = if (selected) StudioColors.PureWhite.copy(alpha = 0.85f) else palette.textMuted,
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                }
-                                if (pair.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showFontBrowserDialog = false }) {
-                    Text(strings.close, color = palette.accentInk, fontWeight = FontWeight.Bold)
-                }
-            },
-        )
+        FontBrowserDialog(sortedFonts, current.fontKey, favoriteFonts, strings, onSelectFont = { key -> updateActive { it.copy(fontKey = key) }; showFontBrowserDialog = false }, onToggleFavorite = { key -> val next = if (key in favoriteFonts) favoriteFonts - key else favoriteFonts + key; favoriteFonts = next; prefs.saveFavoriteFonts(next) }, onDismiss = { showFontBrowserDialog = false })
     }
-
     if (showTextEditorDialog) {
-        AlertDialog(
-            onDismissRequest = { showTextEditorDialog = false },
-            containerColor = palette.surface,
-            title = {
-                Text(
-                    text = if (strings.isArabic) "تعديل النص والتشكيل" else "Edit Text",
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = draftText,
-                        onValueChange = { draftText = it.take(160) },
-                        placeholder = {
-                            Text(if (strings.isArabic) "اكتب نصك هنا..." else "Type your text...")
-                        },
-                        minLines = 3,
-                        maxLines = 5,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        listOf("َ", "ُ", "ِ", "ْ", "ّ", "ً", "ٌ", "ٍ", "ٰ", "ـ").forEach { mark ->
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(palette.elevated)
-                                    .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
-                                    .clickable { draftText = (draftText + mark).take(160) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "ب$mark",
-                                    color = palette.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (draftText.isNotBlank()) {
-                            updateActive { it.copy(text = draftText) }
-                        }
-                        showTextEditorDialog = false
-                    },
-                ) {
-                    Text(
-                        text = if (strings.isArabic) "تطبيق" else "Apply",
-                        color = palette.accentInk,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTextEditorDialog = false }) {
-                    Text(strings.cancel, color = palette.textSecondary)
-                }
-            },
-        )
+        TextEditorDialog(current.text, strings, onApply = { text -> updateActive { it.copy(text = text) } }, onDismiss = { showTextEditorDialog = false })
     }
 
-    // Athar-matched "تعديل النص والتشكيل" pill button
+    // Athar-matched "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ù†Øµ ÙˆØ§Ù„ØªØ´ÙƒÙŠÙ„" pill button
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -520,7 +273,7 @@ internal fun TextLayersDrawerContent(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = if (strings.isArabic) "تعديل النص والتشكيل" else "Edit Text",
+                text = if (strings.isArabic) "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ù†Øµ ÙˆØ§Ù„ØªØ´ÙƒÙŠÙ„" else "Edit Text",
                 color = palette.textPrimary,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -542,12 +295,12 @@ internal fun TextLayersDrawerContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (strings.isArabic) "الخط العربي" else "Font",
+            text = if (strings.isArabic) "Ø§Ù„Ø®Ø· Ø§Ù„Ø¹Ø±Ø¨ÙŠ" else "Font",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textSecondary,
         )
         Text(
-            text = if (strings.isArabic) "كافة الخطوط (${fonts.size})" else "All Fonts (${fonts.size})",
+            text = if (strings.isArabic) "ÙƒØ§ÙØ© Ø§Ù„Ø®Ø·ÙˆØ· (${fonts.size})" else "All Fonts (${fonts.size})",
             color = palette.accentInk,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -584,7 +337,7 @@ internal fun TextLayersDrawerContent(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = if (strings.isArabic) "أثر يبقى" else "Athar",
+                    text = if (strings.isArabic) "Ø£Ø«Ø± ÙŠØ¨Ù‚Ù‰" else "Athar",
                     fontFamily = fontFamily,
                     color = if (selected) StudioColors.PureWhite else palette.textPrimary,
                     fontSize = 15.sp,
@@ -676,19 +429,19 @@ internal fun TextLayersDrawerContent(
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip(
-            label = if (strings.isArabic) "ظل" else "Shadow",
+            label = if (strings.isArabic) "Ø¸Ù„" else "Shadow",
             selected = current.hasShadow,
             onClick = { updateActive { it.copy(hasShadow = !it.hasShadow) } },
             modifier = Modifier.weight(1f),
         )
         ChoiceChip(
-            label = if (strings.isArabic) "حدود" else "Stroke",
+            label = if (strings.isArabic) "Ø­Ø¯ÙˆØ¯" else "Stroke",
             selected = current.strokeWidthPx > 0.5f,
             onClick = { updateActive { it.copy(strokeWidthPx = if (it.strokeWidthPx > 0.5f) 0f else 3.5f) } },
             modifier = Modifier.weight(1f),
         )
         ChoiceChip(
-            label = if (strings.isArabic) "كشيدة ${current.kashidaLevel}" else "Kashida ${current.kashidaLevel}",
+            label = if (strings.isArabic) "ÙƒØ´ÙŠØ¯Ø© ${current.kashidaLevel}" else "Kashida ${current.kashidaLevel}",
             selected = current.kashidaLevel > 0,
             onClick = { updateActive { it.copy(kashidaLevel = (it.kashidaLevel + 1) % 4) } },
             modifier = Modifier.weight(1f),
@@ -697,14 +450,14 @@ internal fun TextLayersDrawerContent(
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip(
-            label = if (strings.isArabic) "توازن الأسطر" else "Balance Lines",
+            label = if (strings.isArabic) "ØªÙˆØ§Ø²Ù† Ø§Ù„Ø£Ø³Ø·Ø±" else "Balance Lines",
             selected = current.balanceLines,
             onClick = { updateActive { it.copy(balanceLines = !it.balanceLines) } },
             modifier = Modifier.weight(1f),
         )
         ChoiceChip(
             label = if (strings.isArabic) {
-                if (current.backdropAlpha > 0.01f) "خلفية ${(current.backdropAlpha * 100).toInt()}%" else "خلفية زجاجية"
+                if (current.backdropAlpha > 0.01f) "Ø®Ù„ÙÙŠØ© ${(current.backdropAlpha * 100).toInt()}%" else "Ø®Ù„ÙÙŠØ© Ø²Ø¬Ø§Ø¬ÙŠØ©"
             } else {
                 if (current.backdropAlpha > 0.01f) "Glass ${(current.backdropAlpha * 100).toInt()}%" else "Glass Pill"
             },
@@ -742,7 +495,7 @@ internal fun TextLayersDrawerContent(
     }
     if (wordsList.size >= 2) {
         Text(
-            text = if (strings.isArabic) "تمييز كلمة بلون" else "Highlight Word",
+            text = if (strings.isArabic) "ØªÙ…ÙŠÙŠØ² ÙƒÙ„Ù…Ø© Ø¨Ù„ÙˆÙ†" else "Highlight Word",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textSecondary,
         )
@@ -781,14 +534,14 @@ internal fun TextLayersDrawerContent(
     }
 
     StudioSlider(
-        title = if (strings.isArabic) "تباعد الأسطر" else "Line Height",
+        title = if (strings.isArabic) "ØªØ¨Ø§Ø¹Ø¯ Ø§Ù„Ø£Ø³Ø·Ø±" else "Line Height",
         value = current.lineHeightMult,
         onValueChange = { v -> updateActive { it.copy(lineHeightMult = v.coerceIn(0.8f, 2.2f)) } },
         valueRange = 0.8f..2.2f,
         defaultValue = 1.15f,
     )
     StudioSlider(
-        title = if (strings.isArabic) "تقويس النص" else "Curve Text",
+        title = if (strings.isArabic) "ØªÙ‚ÙˆÙŠØ³ Ø§Ù„Ù†Øµ" else "Curve Text",
         value = current.curveAmount,
         onValueChange = { v -> updateActive { it.copy(curveAmount = v.coerceIn(-1f, 1f)) } },
         valueRange = -1f..1f,
@@ -797,7 +550,7 @@ internal fun TextLayersDrawerContent(
     )
 
     StudioSlider(
-        title = if (strings.isArabic) "حجم الخط" else "Font Size",
+        title = if (strings.isArabic) "Ø­Ø¬Ù… Ø§Ù„Ø®Ø·" else "Font Size",
         value = (current.fontSizeSp - 14f) / 50f,
         onValueChange = { v -> updateActive { it.copy(fontSizeSp = 14f + v * 50f) } },
         defaultValue = (28f - 14f) / 50f,
@@ -805,7 +558,7 @@ internal fun TextLayersDrawerContent(
 
     // Athar-matched 3x3 Text Placement Matrix
     Text(
-        text = if (strings.isArabic) "الموضع السريع" else "Quick Position",
+        text = if (strings.isArabic) "Ø§Ù„Ù…ÙˆØ¶Ø¹ Ø§Ù„Ø³Ø±ÙŠØ¹" else "Quick Position",
         style = MaterialTheme.typography.labelMedium,
         color = palette.textSecondary,
     )
@@ -844,7 +597,7 @@ internal fun TextLayersDrawerContent(
     }
 
     StudioSlider(
-        title = if (strings.isArabic) "الحجم النسبي" else "Scale",
+        title = if (strings.isArabic) "Ø§Ù„Ø­Ø¬Ù… Ø§Ù„Ù†Ø³Ø¨ÙŠ" else "Scale",
         value = (current.scale - 0.5f) / 2.0f,
         onValueChange = { v -> updateActive { it.copy(scale = 0.5f + v * 2.0f) } },
         defaultValue = 0.25f,
@@ -858,19 +611,19 @@ internal fun TextLayersDrawerContent(
         val lastStart = (clipDur - 3_000L).coerceAtLeast(0L)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             ChoiceChip(
-                label = if (strings.isArabic) "طوال المقطع" else "Full Clip",
+                label = if (strings.isArabic) "Ø·ÙˆØ§Ù„ Ø§Ù„Ù…Ù‚Ø·Ø¹" else "Full Clip",
                 selected = current.startMs == 0L && current.endMs == null,
                 onClick = { updateActive { it.copy(startMs = 0L, endMs = null) } },
                 modifier = Modifier.weight(1f),
             )
             ChoiceChip(
-                label = if (strings.isArabic) "أول 3 ث" else "First 3s",
+                label = if (strings.isArabic) "Ø£ÙˆÙ„ 3 Ø«" else "First 3s",
                 selected = current.startMs == 0L && current.endMs == firstEnd,
                 onClick = { updateActive { it.copy(startMs = 0L, endMs = firstEnd) } },
                 modifier = Modifier.weight(1f),
             )
             ChoiceChip(
-                label = if (strings.isArabic) "آخر 3 ث" else "Last 3s",
+                label = if (strings.isArabic) "Ø¢Ø®Ø± 3 Ø«" else "Last 3s",
                 selected = current.endMs == null && current.startMs == lastStart && lastStart > 0L,
                 onClick = { updateActive { it.copy(startMs = lastStart, endMs = null) } },
                 modifier = Modifier.weight(1f),
