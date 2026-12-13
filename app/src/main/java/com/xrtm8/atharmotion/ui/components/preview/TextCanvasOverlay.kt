@@ -114,7 +114,8 @@ internal fun TextCanvasOverlay(
             }
 
             layers.forEach { layer ->
-                if (!layer.isVisibleAt(currentPositionMs)) return@forEach
+                androidx.compose.runtime.key(layer.id) {
+                if (layer.isVisibleAt(currentPositionMs)) {
                 val isSelected = isInteractive && layer.id == selectedLayerId
                 val shapedText = remember(layer.text, layer.kashidaLevel, layer.balanceLines, layer.kashidaMode) {
                     PureArabicKashida.apply(layer.text, layer.kashidaLevel, layer.balanceLines, layer.kashidaMode)
@@ -252,7 +253,7 @@ internal fun TextCanvasOverlay(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val annotatedFill = remember(shapedText, layer.spans, layer.colorArgb) {
+                    val annotatedFill = remember(shapedText, layer.spans, layer.colorArgb, fontSizeSp) {
                         androidx.compose.ui.text.buildAnnotatedString {
                             append(shapedText)
                             if (layer.spans.isNotEmpty()) {
@@ -389,6 +390,8 @@ internal fun TextCanvasOverlay(
                             ),
                         )
                     }
+                }
+                }
                 }
             }
         }

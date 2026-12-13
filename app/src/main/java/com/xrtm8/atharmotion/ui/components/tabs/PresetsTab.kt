@@ -80,18 +80,37 @@ internal fun PresetsDrawerContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(strings.presets, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(palette.accentSoft)
-                .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
-                .clickable { showSaveRow = !showSaveRow }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Icon(Icons.Rounded.BookmarkAdd, contentDescription = strings.savePreset, tint = palette.accentInk, modifier = Modifier.size(14.dp))
-            Text(strings.savePreset, style = MaterialTheme.typography.labelSmall, color = palette.accentInk, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.elevated)
+                    .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
+                    .clickable { onExportAthar() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = if (strings.isArabic) "تصدير .athar" else "Export .athar",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.accentSoft)
+                    .border(0.5.dp, palette.border, RoundedCornerShape(8.dp))
+                    .clickable { showSaveRow = !showSaveRow }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Icon(Icons.Rounded.BookmarkAdd, contentDescription = strings.savePreset, tint = palette.accentInk, modifier = Modifier.size(14.dp))
+                Text(strings.savePreset, style = MaterialTheme.typography.labelSmall, color = palette.accentInk, fontWeight = FontWeight.Bold)
+            }
         }
     }
 

@@ -283,7 +283,9 @@ fun VideoPreviewStage(
             addedAudioPlayer.pause()
             val pos = req.first.coerceAtLeast(0L)
             exoPlayer.seekTo(pos)
-            addedAudioPlayer.seekTo(pos)
+            val aDur = addedAudioPlayer.duration
+            val audioSeek = if (aDur > 0L) (pos % aDur) else pos
+            addedAudioPlayer.seekTo(audioSeek)
         }
     }
 
@@ -407,6 +409,7 @@ fun VideoPreviewStage(
         previewUri, cropRect, options.rotationDegrees, options.flipHorizontal, targetW, targetH,
         previewTargetFps, options.atharOverlayPath, options.atharOverlayEnabled, options.kenBurnsMode,
         options.atmosphereMask, options.atmosphereMaskOpacity, options.proceduralPattern, options.proceduralPatternAlpha,
+        options.trimStartMs, options.trimEndMs, options.playbackSpeed,
         metadata?.durationMs, showResultPreview,
     ) {
         if (previewUri == null) {
@@ -515,13 +518,33 @@ fun VideoPreviewStage(
             onCaptureActionReady(null)
         } else {
             onCaptureActionReady {
+                val layersToBake = if (showResultPreview) emptyList() else options.textLayers
+                val posMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                fun deliverCaptured(bmp: Bitmap) {
+                    if (layersToBake.isNotEmpty()) {
+                        val overlay = runCatching {
+                            com.xrtm8.atharmotion.engine.TextOverlayRenderer.renderFrameBitmap(
+                                context,
+                                layersToBake,
+                                bmp.width,
+                                bmp.height,
+                                posMs,
+                            )
+                        }.getOrNull()
+                        if (overlay != null) {
+                            android.graphics.Canvas(bmp).drawBitmap(overlay, 0f, 0f, null)
+                            overlay.recycle()
+                        }
+                    }
+                    onSaveSnapshot(bmp)
+                }
                 val textureView = view.videoSurfaceView as? android.view.TextureView
                 val surfaceView = view.videoSurfaceView as? SurfaceView
                 if (textureView != null && textureView.width > 0 && textureView.height > 0 && textureView.isAvailable) {
                     val bitmap = createBitmap(textureView.width, textureView.height, Bitmap.Config.ARGB_8888)
                     val captured = textureView.getBitmap(bitmap)
                     if (captured != null) {
-                        onSaveSnapshot(captured)
+                        deliverCaptured(captured)
                     } else {
                         bitmap.recycle()
                         onSnapshotFailed()
@@ -535,7 +558,7 @@ fun VideoPreviewStage(
                         bitmap,
                         { copyResult ->
                             if (copyResult == PixelCopy.SUCCESS) {
-                                onSaveSnapshot(bitmap)
+                                deliverCaptured(bitmap)
                             } else {
                                 bitmap.recycle()
                                 onSnapshotFailed()

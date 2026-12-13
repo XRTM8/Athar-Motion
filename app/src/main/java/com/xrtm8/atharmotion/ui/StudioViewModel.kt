@@ -155,6 +155,7 @@ class StudioViewModel @JvmOverloads constructor(
     private val libraryCoordinator = com.xrtm8.atharmotion.ui.state.ProjectLibraryCoordinator(prefs)
     private val optionsLock = Any()
     private val pendingExternalAthar = AtomicBoolean(false)
+    private val exportPrepCancelled = AtomicBoolean(false)
     private var snapshotStatusJob: kotlinx.coroutines.Job? = null
     private var activeSavedProjectId: String? = null
 
@@ -1270,6 +1271,7 @@ class StudioViewModel @JvmOverloads constructor(
         val source = state.source ?: return
         val exportOptions = state.options
         val app = getApplication<Application>()
+        exportPrepCancelled.set(false)
         ExportRepository.setState(ExportState.Preparing)
 
         viewModelScope.launch {
@@ -1280,8 +1282,10 @@ class StudioViewModel @JvmOverloads constructor(
                         app.contentResolver.openInputStream(audioUriStr.toUri())?.use { true } ?: false
                     }.getOrDefault(false)
                 }
+                if (exportPrepCancelled.get()) return@launch
                 if (!audioReadable) {
                     ExportRepository.setState(ExportState.Idle)
+                    _uiState.update { it.copy(exportState = ExportState.Idle) }
                     clearAddedAudioTrack()
                     _uiState.update {
                         it.copy(error = AppError.UnableToPrepareExport("Added audio track is no longer accessible."))
@@ -1292,8 +1296,10 @@ class StudioViewModel @JvmOverloads constructor(
             val caps = withContext(Dispatchers.IO) {
                 MediaInspector.inspectDeviceCapabilities(app)
             }
+            if (exportPrepCancelled.get()) return@launch
             val planResult = ExportPlanCalculator.buildPlan(source, exportOptions, caps)
             planResult.onSuccess { plan ->
+                if (exportPrepCancelled.get()) return@onSuccess
                 _uiState.update {
                     it.copy(
                         capabilities = caps,
@@ -1320,6 +1326,7 @@ class StudioViewModel @JvmOverloads constructor(
 
     @androidx.media3.common.util.UnstableApi
     fun cancelExport() {
+        exportPrepCancelled.set(true)
         if (_uiState.value.exportState is ExportState.Preparing && !_uiState.value.isBatchRunning) {
             ExportForegroundService.cancelPendingIfPreparing()
         } else {

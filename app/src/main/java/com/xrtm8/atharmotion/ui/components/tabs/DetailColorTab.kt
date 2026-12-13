@@ -79,35 +79,21 @@ internal fun DetailAndColorDrawerContent(
         )
     }
 
-    val active = params.getOrElse(selectedParamIdx) { params.first() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        params.forEachIndexed { idx, spec ->
-            ChoiceChip(
-                label = spec.title,
-                selected = idx == selectedParamIdx,
-                onClick = { selectedParamIdx = idx },
-            )
-        }
+    params.forEach { spec ->
+        StudioSlider(
+            title = spec.title,
+            value = spec.value,
+            onValueChange = { v ->
+                onUpdateOptions { opts ->
+                    spec.apply(opts.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null), v)
+                }
+            },
+            valueRange = spec.range,
+            isBipolar = spec.isBipolar,
+            step = spec.step,
+            defaultValue = spec.defaultVal,
+        )
     }
-
-    StudioSlider(
-        title = active.title,
-        value = active.value,
-        onValueChange = { v ->
-            onUpdateOptions { opts ->
-                active.apply(opts.copy(preset = EnhancementPreset.CUSTOM, activeCustomPresetId = null), v)
-            }
-        },
-        valueRange = active.range,
-        isBipolar = active.isBipolar,
-        step = active.step,
-        defaultValue = active.defaultVal,
-    )
 
     if (subTab == 1) {
         Row(

@@ -175,6 +175,13 @@ internal fun OutputDrawerContent(
         ChoiceChip("1080p", options.resolution == OutputResolution.FHD_1080P, { onUpdateOptions { it.copy(resolution = OutputResolution.FHD_1080P) } }, Modifier.weight(1f))
         ChoiceChip("4K", options.resolution == OutputResolution.UHD_4K, { onUpdateOptions { it.copy(resolution = OutputResolution.UHD_4K) } }, Modifier.weight(1f), enabled = allow4k)
     }
+    if (!allow4k) {
+        Text(
+            text = if (blockReason == FourKBlockReason.PLATFORM_LIMIT) strings.fourKBlockedPlatform else strings.fourKBlockedDevice,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textMuted,
+        )
+    }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip("H.264", options.codec == VideoCodecChoice.H264, { onUpdateOptions { it.copy(codec = VideoCodecChoice.H264) } }, Modifier.weight(1f))

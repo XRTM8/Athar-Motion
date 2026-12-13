@@ -80,7 +80,7 @@ internal fun TextLayersDrawerContent(
     val palette = LocalStudioPalette.current
     val layers = options.textLayers
     val activeLayer = layers.firstOrNull { it.id == selectedTextLayerId } ?: layers.firstOrNull()
-    val fonts = VideoFontManager.listAvailableFonts(context)
+    val fonts = remember(context, options.textLayers) { VideoFontManager.listAvailableFonts(context) }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -233,8 +233,6 @@ internal fun TextLayersDrawerContent(
     var showTextEditorDialog by remember(current.id) { mutableStateOf(false) }
     var showFontBrowserDialog by remember { mutableStateOf(false) }
     var showColorPickerDialog by remember(current.id) { mutableStateOf(false) }
-    var fontSearchQuery by remember { mutableStateOf("") }
-    var draftText by remember(current.id, current.text) { mutableStateOf(current.text) }
 
     if (showColorPickerDialog) {
         TextColorPickerDialog(current.id, current.colorArgb, strings, onApply = { argb -> updateActive { it.copy(colorArgb = argb) }; showColorPickerDialog = false }, onDismiss = { showColorPickerDialog = false })
@@ -254,7 +252,6 @@ internal fun TextLayersDrawerContent(
             .background(palette.elevated)
             .border(0.75.dp, palette.borderActive, RoundedCornerShape(12.dp))
             .clickable {
-                draftText = current.text
                 showTextEditorDialog = true
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),

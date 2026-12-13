@@ -138,7 +138,8 @@ internal fun PreviewScrubberBar(
                             val seekMs = (f * total).toLong()
                             positionMs = seekMs
                             exoPlayer.seekTo(seekMs)
-                            addedAudioPlayer.seekTo(seekMs)
+                            val aDur = addedAudioPlayer.duration
+                            addedAudioPlayer.seekTo(if (aDur > 0L) seekMs % aDur else seekMs)
                         }
                     }
                     .pointerInput(total) {
@@ -148,7 +149,8 @@ internal fun PreviewScrubberBar(
                             val seekMs = (f * total).toLong()
                             positionMs = seekMs
                             exoPlayer.seekTo(seekMs)
-                            addedAudioPlayer.seekTo(seekMs)
+                            val aDur = addedAudioPlayer.duration
+                            addedAudioPlayer.seekTo(if (aDur > 0L) seekMs % aDur else seekMs)
                         }
                     },
                 contentAlignment = Alignment.Center,
