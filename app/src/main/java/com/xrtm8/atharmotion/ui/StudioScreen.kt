@@ -426,7 +426,7 @@ fun StudioScreen(
                                         )
                                         CompactQuickToolButton(
                                             icon = Icons.Rounded.Grain,
-                                            label = if (strings.isArabic) "ضغط" else "Codec",
+                                            label = if (strings.isArabic) "محاكاة" else "Compress",
                                             active = state.simulateCompression,
                                             onClick = onToggleSimulateCompression,
                                             modifier = Modifier.weight(1f),
@@ -661,7 +661,13 @@ fun StudioScreen(
                                     if (state.options.textLayers.isNotEmpty()) add(1)
                                     val isTrimmed = state.options.trimStartMs > 0L ||
                                         (state.source != null && state.options.trimEndMs != null && state.options.trimEndMs < state.source.durationMs)
-                                    if (state.options.addedAudioUriString != null || state.options.muteAudio || isTrimmed) add(2)
+                                    if (state.options.addedAudioUriString != null ||
+                                        state.options.muteAudio ||
+                                        isTrimmed ||
+                                        state.options.extraClips.isNotEmpty() ||
+                                        state.options.audioNormalize ||
+                                        kotlin.math.abs(state.options.originalAudioVolume - 1f) > 0.02f
+                                    ) add(2)
                                     if (state.options.rotationDegrees != 0 ||
                                         state.options.flipHorizontal ||
                                         kotlin.math.abs(state.options.playbackSpeed - 1f) > 0.01f ||

@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -95,7 +95,7 @@ fun StudioConsoleDrawer(
     val tabTitle = when (selectedTab) {
         0 -> if (strings.isArabic) "المظهر والألوان" else "Look & Color"
         1 -> strings.tabTextShort
-        2 -> strings.tabAudioShort
+        2 -> strings.tabTrim
         else -> strings.tabOutputShort
     }
 
@@ -181,7 +181,7 @@ fun StudioConsoleDrawer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(216.dp)
+                .heightIn(min = 108.dp, max = 232.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

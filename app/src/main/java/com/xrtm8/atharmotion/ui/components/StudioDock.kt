@@ -63,14 +63,14 @@ fun StudioDock(
     val tabs = listOf(
         StudioDockTab(0, if (strings.isArabic) "المظهر" else "Look", Icons.Rounded.AutoAwesome),
         StudioDockTab(1, strings.tabTextShort, Icons.Rounded.Title),
-        StudioDockTab(2, strings.tabAudioShort, Icons.Rounded.MusicNote),
+        StudioDockTab(2, if (strings.isArabic) "قص وصوت" else "Trim & Audio", Icons.Rounded.MusicNote),
         StudioDockTab(3, strings.tabOutputShort, Icons.Rounded.AspectRatio),
     )
 
     Surface(
         color = palette.surface.copy(alpha = 0.96f),
         shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(1.dp, palette.border),
+        border = BorderStroke(0.5.dp, palette.border.copy(alpha = 0.6f)),
         shadowElevation = 6.dp,
         modifier = modifier
             .fillMaxWidth()

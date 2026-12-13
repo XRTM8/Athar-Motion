@@ -100,16 +100,18 @@ fun TopStudioBar(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "UPSCALE",
-                    color = palette.textPrimary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                if (!hasVideo) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "UPSCALE",
+                        color = palette.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
 
             Row(
@@ -127,7 +129,7 @@ fun TopStudioBar(
                                 onUndo()
                             },
                             enabled = canUndo && !isLocked,
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(34.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
@@ -142,7 +144,7 @@ fun TopStudioBar(
                                 onRedo()
                             },
                             enabled = canRedo && !isLocked,
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(34.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Redo,
@@ -156,7 +158,7 @@ fun TopStudioBar(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleSafeZones()
                             },
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(34.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CropFree,
@@ -170,7 +172,7 @@ fun TopStudioBar(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleCleanPreview()
                             },
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(34.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Visibility,
@@ -212,19 +214,21 @@ fun TopStudioBar(
                         )
                     }
                 }
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleTheme()
-                    },
-                    modifier = Modifier.size(26.dp),
-                ) {
-                    Icon(
-                        imageVector = if (palette.isLight) Icons.Default.DarkMode else Icons.Default.LightMode,
-                        contentDescription = strings.toggleTheme,
-                        tint = if (palette.isLight) palette.textPrimary else palette.accentInk,
-                        modifier = Modifier.size(15.dp),
-                    )
+                if (!hasVideo) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleTheme()
+                        },
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (palette.isLight) Icons.Default.DarkMode else Icons.Default.LightMode,
+                            contentDescription = strings.toggleTheme,
+                            tint = if (palette.isLight) palette.textPrimary else palette.accentInk,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier

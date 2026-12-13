@@ -88,6 +88,7 @@ class ProjectLibraryCoordinator(
         nowMs: Long = System.currentTimeMillis(),
     ): Pair<String, List<SavedProjectEntry>> {
         val existingEntry = activeProjectId?.let { id -> current.firstOrNull { it.id == id } }
+            ?: current.firstOrNull { it.uriString == source.uriString }
         val entry = SavedProjectEntry(
             id = existingEntry?.id ?: UUID.randomUUID().toString(),
             title = existingEntry?.title ?: source.name,

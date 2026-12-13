@@ -118,7 +118,7 @@ import com.xrtm8.atharmotion.ui.components.preview.PreviewScrubberBar
 import com.xrtm8.atharmotion.ui.components.preview.SplitCompareOverlay
 import com.xrtm8.atharmotion.ui.components.preview.TextCanvasOverlay
 import com.xrtm8.atharmotion.ui.components.preview.SafeZonesOverlay
-import com.xrtm8.atharmotion.ui.theme.LocalAmoledWhite
+import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -164,13 +164,14 @@ fun VideoPreviewStage(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
-    val primaryText = if (isAmoledWhite) StudioColors.DarkText else StudioColors.PureWhite
-    val secondaryText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
-    val cardBg = if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioSurface
-    val cardBorder = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
+    val palette = LocalStudioPalette.current
+    val isAmoledWhite = palette.isLight
+    val accentFill = palette.accentFill
+    val accentText = palette.accentInk
+    val primaryText = palette.textPrimary
+    val secondaryText = palette.textSecondary
+    val cardBg = palette.surface
+    val cardBorder = palette.border
 
     val rotatedSourceW = metadata?.let { if (options.rotationDegrees % 180 != 0) it.displayHeight else it.displayWidth } ?: 0
     val rotatedSourceH = metadata?.let { if (options.rotationDegrees % 180 != 0) it.displayWidth else it.displayHeight } ?: 0
@@ -543,12 +544,7 @@ fun VideoPreviewStage(
                 if (textureView != null && textureView.width > 0 && textureView.height > 0 && textureView.isAvailable) {
                     val bitmap = createBitmap(textureView.width, textureView.height, Bitmap.Config.ARGB_8888)
                     val captured = textureView.getBitmap(bitmap)
-                    if (captured != null) {
-                        deliverCaptured(captured)
-                    } else {
-                        bitmap.recycle()
-                        onSnapshotFailed()
-                    }
+                    deliverCaptured(captured)
                 } else if (surfaceView == null || surfaceView.width <= 0 || surfaceView.height <= 0 || !surfaceView.holder.surface.isValid) {
                     onSnapshotFailed()
                 } else {

@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import com.xrtm8.atharmotion.model.CustomPreset
 import com.xrtm8.atharmotion.model.EnhancementPreset
 import com.xrtm8.atharmotion.model.ExportOptions
-import com.xrtm8.atharmotion.model.QualityMode
 import com.xrtm8.atharmotion.ui.StudioStrings
 import com.xrtm8.atharmotion.ui.components.ChoiceChip
 import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
@@ -232,13 +231,6 @@ internal fun PresetsDrawerContent(
                 }
             }
         }
-    }
-
-    Text(strings.qualityMode, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        ChoiceChip(strings.maximum, options.quality == QualityMode.MAXIMUM, { onUpdateOptions { it.copy(quality = QualityMode.MAXIMUM) } }, Modifier.weight(1f))
-        ChoiceChip(strings.balanced, options.quality == QualityMode.BALANCED, { onUpdateOptions { it.copy(quality = QualityMode.BALANCED) } }, Modifier.weight(1f))
-        ChoiceChip(strings.compact, options.quality == QualityMode.COMPACT, { onUpdateOptions { it.copy(quality = QualityMode.COMPACT) } }, Modifier.weight(1f))
     }
 
     if (options.atharOverlayPath != null) {

@@ -338,7 +338,12 @@ fun UpscaleHomeScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (selected) palette.accentFill else palette.elevated)
+                                        .background(if (selected) palette.accentSoft else palette.elevated)
+                                        .border(
+                                            if (selected) 1.dp else 0.5.dp,
+                                            if (selected) palette.accentFill else palette.border.copy(alpha = 0.5f),
+                                            RoundedCornerShape(8.dp),
+                                        )
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSelectFormat(fmt)
@@ -348,7 +353,11 @@ fun UpscaleHomeScreen(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (selected) palette.onAccent else palette.textPrimary,
+                                        color = if (selected) {
+                                            if (palette.isLight) palette.accentInk else palette.textPrimary
+                                        } else {
+                                            palette.textSecondary
+                                        },
                                         fontSize = 10.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
@@ -452,7 +461,7 @@ fun UpscaleHomeScreen(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = "\u2066${formatMs(state.source.durationMs)} · ${state.source.displayWidth}×${state.source.displayHeight} · ${state.source.name.substringBeforeLast('.')}\u2069",
+                                    text = "\u2066${formatMs(state.source.durationMs)} · ${state.source.displayWidth}×${state.source.displayHeight} · ${formatDisplayMediaName(state.source.name, strings.isArabic)}\u2069",
                                     color = palette.textSecondary,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
@@ -531,7 +540,11 @@ fun UpscaleHomeScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = if (strings.isArabic) "${state.savedProjects.size} مشروع · إدارة الكل" else "${state.savedProjects.size} · Manage All",
+                                text = if (strings.isArabic) {
+                                    "${formatArabicProjectCount(state.savedProjects.size)} · إدارة الكل"
+                                } else {
+                                    "${state.savedProjects.size} · Manage All"
+                                },
                                 color = palette.accentInk,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -608,7 +621,9 @@ fun UpscaleHomeScreen(
                                 text = strings.batchCardSub,
                                 color = palette.textMuted,
                                 fontSize = 10.5.sp,
-                                maxLines = 2,
+                                lineHeight = 14.5.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -644,7 +659,9 @@ fun UpscaleHomeScreen(
                                 text = strings.importAtharSub,
                                 color = palette.textMuted,
                                 fontSize = 10.5.sp,
-                                maxLines = 2,
+                                lineHeight = 14.5.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -943,7 +960,7 @@ private fun SavedProjectThumbCard(
             }
         }
         Text(
-            text = "\u2066${project.title.ifBlank { "Athar Motion" }}\u2069",
+            text = "\u2066${project.title.ifBlank { "UPSCALE" }}\u2069",
             color = palette.textPrimary,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
@@ -955,11 +972,13 @@ private fun SavedProjectThumbCard(
         } else {
             ""
         }
+        val relTime = formatRelativeTimeShort(project.updatedAtMs, strings.isArabic)
         Text(
-            text = "$fmtLabel$textBadge",
+            text = "$fmtLabel$textBadge · $relTime",
             color = palette.textSecondary,
             fontSize = 10.sp,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1063,6 +1082,39 @@ private fun RecentVideoGridCard(
             IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Rounded.DeleteOutline, contentDescription = strings.deleteExport, tint = palette.danger, modifier = Modifier.size(18.dp))
             }
+        }
+    }
+}
+
+private fun formatDisplayMediaName(rawName: String, isArabic: Boolean): String {
+    val base = rawName.substringBeforeLast('.').trim()
+    if (base.isEmpty()) return if (isArabic) "فيديو" else "Video"
+    return if (base.all { it.isDigit() }) {
+        if (isArabic) "مقطع #$base" else "Clip #$base"
+    } else {
+        base
+    }
+}
+
+private fun formatArabicProjectCount(count: Int): String = when {
+    count == 1 -> "مشروع واحد"
+    count == 2 -> "مشروعان"
+    count in 3..10 -> "$count مشاريع"
+    else -> "$count مشروعاً"
+}
+
+private fun formatRelativeTimeShort(updatedAtMs: Long, isArabic: Boolean): String {
+    val diffMin = ((System.currentTimeMillis() - updatedAtMs).coerceAtLeast(0L)) / 60_000L
+    return when {
+        diffMin < 1L -> if (isArabic) "الآن" else "now"
+        diffMin < 60L -> if (isArabic) "منذ ${diffMin}د" else "${diffMin}m"
+        diffMin < 1_440L -> {
+            val h = diffMin / 60L
+            if (isArabic) "منذ ${h}س" else "${h}h"
+        }
+        else -> {
+            val d = diffMin / 1_440L
+            if (isArabic) "منذ ${d}ي" else "${d}d"
         }
     }
 }

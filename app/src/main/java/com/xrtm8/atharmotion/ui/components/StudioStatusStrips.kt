@@ -39,7 +39,7 @@ import com.xrtm8.atharmotion.engine.UpdateStatus
 import com.xrtm8.atharmotion.model.ExportState
 import com.xrtm8.atharmotion.model.VideoMetadata
 import com.xrtm8.atharmotion.ui.StudioStrings
-import com.xrtm8.atharmotion.ui.theme.LocalAmoledWhite
+import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 import kotlin.math.roundToInt
 
@@ -54,11 +54,12 @@ fun ExportStatusStrip(
     onExportFull: (() -> Unit)? = null,
 ) {
     if (exportState is ExportState.Idle) return
-    val isAmoledWhite = LocalAmoledWhite.current
-    val cardBg = if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioSurface
-    val cardBorder = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val secondaryText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
+    val palette = LocalStudioPalette.current
+    val isAmoledWhite = palette.isLight
+    val cardBg = palette.surface
+    val cardBorder = palette.border
+    val accentFill = palette.accentFill
+    val secondaryText = palette.textSecondary
 
     Column(
         modifier = Modifier
@@ -246,13 +247,13 @@ fun UpdateNoticeStrip(
     onDismiss: () -> Unit,
 ) {
     if (status is UpdateStatus.Idle) return
-    val isAmoledWhite = LocalAmoledWhite.current
-    val stripBg = if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioSurface
-    val stripBorder = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
-    val primaryText = if (isAmoledWhite) StudioColors.DarkText else StudioColors.PureWhite
-    val secondaryText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
+    val palette = LocalStudioPalette.current
+    val stripBg = palette.surface
+    val stripBorder = palette.border
+    val primaryText = palette.textPrimary
+    val secondaryText = palette.textSecondary
+    val accentFill = palette.accentFill
+    val accentText = palette.accentInk
 
     Column(
         modifier = Modifier

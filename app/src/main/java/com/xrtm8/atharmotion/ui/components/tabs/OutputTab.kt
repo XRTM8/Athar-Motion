@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.xrtm8.atharmotion.model.AudioQuality
 import com.xrtm8.atharmotion.model.CinemaMaskMode
 import com.xrtm8.atharmotion.model.DeviceCapabilities
 import com.xrtm8.atharmotion.model.ExportOptions
@@ -49,6 +50,7 @@ import com.xrtm8.atharmotion.model.FramingMode
 import com.xrtm8.atharmotion.model.OutputResolution
 import com.xrtm8.atharmotion.model.PlatformPreset
 import com.xrtm8.atharmotion.model.PostFormat
+import com.xrtm8.atharmotion.model.QualityMode
 import com.xrtm8.atharmotion.model.TargetFps
 import com.xrtm8.atharmotion.model.VideoCodecChoice
 import com.xrtm8.atharmotion.model.VideoMetadata
@@ -97,7 +99,12 @@ internal fun OutputDrawerContent(
     }
 
     Text(strings.postType, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         ExportOptions.allowedFormats(options.platform).forEach { format ->
             val title = when (format) {
                 PostFormat.ORIGINAL -> strings.originalFormat
@@ -183,9 +190,25 @@ internal fun OutputDrawerContent(
         )
     }
 
+    Text(strings.qualityMode, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        ChoiceChip(strings.maximum, options.quality == QualityMode.MAXIMUM, { onUpdateOptions { it.copy(quality = QualityMode.MAXIMUM) } }, Modifier.weight(1f))
+        ChoiceChip(strings.balanced, options.quality == QualityMode.BALANCED, { onUpdateOptions { it.copy(quality = QualityMode.BALANCED) } }, Modifier.weight(1f))
+        ChoiceChip(strings.compact, options.quality == QualityMode.COMPACT, { onUpdateOptions { it.copy(quality = QualityMode.COMPACT) } }, Modifier.weight(1f))
+    }
+
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip("H.264", options.codec == VideoCodecChoice.H264, { onUpdateOptions { it.copy(codec = VideoCodecChoice.H264) } }, Modifier.weight(1f))
         ChoiceChip("HEVC", options.codec == VideoCodecChoice.HEVC, { onUpdateOptions { it.copy(codec = VideoCodecChoice.HEVC) } }, Modifier.weight(1f), enabled = allowHevc)
+    }
+
+    if (!options.muteAudio) {
+        Text(strings.audioQualityLabel, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            AudioQuality.entries.forEach { aq ->
+                ChoiceChip(aq.label, options.audioQuality == aq, { onUpdateOptions { it.copy(audioQuality = aq) } }, Modifier.weight(1f))
+            }
+        }
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.xrtm8.atharmotion.ui.StudioStrings
+import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 import kotlin.math.roundToInt
 
@@ -49,6 +50,7 @@ internal fun SplitCompareOverlay(
     onSplitPositionChange: (Float) -> Unit,
 ) {
     val density = LocalDensity.current
+    val palette = LocalStudioPalette.current
     val handleHalfPx = with(density) { 21.dp.roundToPx() }
     val latestSplit by rememberUpdatedState(splitPosition)
     val latestOnSplitChange by rememberUpdatedState(onSplitPositionChange)
@@ -71,7 +73,7 @@ internal fun SplitCompareOverlay(
                     .offset { IntOffset(localSplitPx - 1, 0) }
                     .width(2.dp)
                     .height(videoHdp)
-                    .background(StudioColors.BurgundyAccent),
+                    .background(palette.accentFill),
             )
 
             Row(
@@ -91,7 +93,7 @@ internal fun SplitCompareOverlay(
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(StudioColors.GlassBackground)
-                    .border(1.dp, StudioColors.BurgundyAccent, CircleShape)
+                    .border(1.dp, palette.accentFill, CircleShape)
                     .pointerInput(videoWidthPx) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()

@@ -52,7 +52,7 @@ import com.xrtm8.atharmotion.engine.MediaInspector
 import com.xrtm8.atharmotion.engine.ThumbnailCache
 import com.xrtm8.atharmotion.model.VideoMetadata
 import com.xrtm8.atharmotion.ui.StudioStrings
-import com.xrtm8.atharmotion.ui.theme.LocalAmoledWhite
+import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,11 +74,11 @@ fun TrimWaveformTimeline(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val secondaryText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
-    val borderColor = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
+    val palette = LocalStudioPalette.current
+    val secondaryText = palette.textSecondary
+    val borderColor = palette.border
+    val accentFill = palette.accentFill
+    val accentText = palette.accentInk
 
     val totalMs = source.durationMs.coerceAtLeast(1L)
     val committedStart = trimStartMs.coerceIn(0L, (totalMs - 500L).coerceAtLeast(0L))
@@ -151,8 +151,8 @@ fun TrimWaveformTimeline(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(7.dp))
-                            .background(StudioColors.BurgundyMuted)
-                            .border(0.5.dp, borderColor, RoundedCornerShape(7.dp))
+                            .background(palette.accentSoft)
+                            .border(0.5.dp, palette.accentFill.copy(alpha = 0.5f), RoundedCornerShape(7.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 val nextStart = 0L

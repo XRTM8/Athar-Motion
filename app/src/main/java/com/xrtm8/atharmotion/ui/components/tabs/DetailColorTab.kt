@@ -1,11 +1,8 @@
 package com.xrtm8.atharmotion.ui.components.tabs
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -24,7 +21,6 @@ import com.xrtm8.atharmotion.ui.StudioStrings
 import com.xrtm8.atharmotion.ui.components.ChoiceChip
 import com.xrtm8.atharmotion.ui.components.StudioSlider
 import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
-import com.xrtm8.atharmotion.ui.theme.StudioColors
 
 private data class ColorParamSpec(
     val title: String,
@@ -44,7 +40,6 @@ internal fun DetailAndColorDrawerContent(
 ) {
     val palette = LocalStudioPalette.current
     var subTab by remember { mutableIntStateOf(0) }
-    var selectedParamIdx by remember(subTab) { mutableIntStateOf(0) }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         ChoiceChip(strings.tabEnhance, subTab == 0, { subTab = 0 }, Modifier.weight(1f))

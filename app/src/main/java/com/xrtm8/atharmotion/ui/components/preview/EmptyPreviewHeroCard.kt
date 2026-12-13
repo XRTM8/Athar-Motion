@@ -45,7 +45,7 @@ import com.xrtm8.atharmotion.model.ExportOptions
 import com.xrtm8.atharmotion.model.PostFormat
 import com.xrtm8.atharmotion.ui.StudioStrings
 import com.xrtm8.atharmotion.ui.components.formatSizeMb
-import com.xrtm8.atharmotion.ui.theme.LocalAmoledWhite
+import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 
 @Composable
@@ -60,13 +60,14 @@ internal fun EmptyPreviewHeroCard(
     onShareRecent: (RecentExportItem) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
-    val primaryText = if (isAmoledWhite) StudioColors.DarkText else StudioColors.PureWhite
-    val secondaryText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
-    val cardBg = if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioSurface
-    val cardBorder = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
+    val palette = LocalStudioPalette.current
+    val isAmoledWhite = palette.isLight
+    val accentFill = palette.accentFill
+    val accentText = palette.accentInk
+    val primaryText = palette.textPrimary
+    val secondaryText = palette.textSecondary
+    val cardBg = palette.surface
+    val cardBorder = palette.border
 
     val heroGrad = if (isAmoledWhite) {
         Brush.verticalGradient(listOf(StudioColors.WhiteSurface, StudioColors.WhiteSurfaceElevated))
@@ -97,7 +98,7 @@ internal fun EmptyPreviewHeroCard(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                val onAccent = com.xrtm8.atharmotion.ui.theme.LocalStudioPalette.current.onAccent
+                val onAccent = palette.onAccent
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -143,19 +144,17 @@ internal fun EmptyPreviewHeroCard(
                         val label = when (format) {
                             PostFormat.ORIGINAL -> strings.originalFormat
                             PostFormat.REEL -> "${strings.reel} · \u20669:16\u2069"
-                            PostFormat.FEED -> "${strings.feed} · \u20664:5\u2069"
+                            PostFormat.FEED -> strings.feed
                             PostFormat.LANDSCAPE -> strings.landscape
                             PostFormat.STORY -> strings.story
                         }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (selected) accentFill else if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioBackground,
-                                )
+                                .background(if (selected) palette.accentSoft else palette.elevated)
                                 .border(
-                                    0.5.dp,
-                                    if (selected) accentFill else cardBorder,
+                                    if (selected) 1.dp else 0.5.dp,
+                                    if (selected) accentFill else cardBorder.copy(alpha = 0.55f),
                                     RoundedCornerShape(10.dp),
                                 )
                                 .clickable {
@@ -166,7 +165,11 @@ internal fun EmptyPreviewHeroCard(
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) onAccent else primaryText,
+                                color = if (selected) {
+                                    if (palette.isLight) palette.accentInk else palette.textPrimary
+                                } else {
+                                    secondaryText
+                                },
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             )

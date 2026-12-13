@@ -47,6 +47,7 @@ import com.xrtm8.atharmotion.model.BatchItemStatus
 import com.xrtm8.atharmotion.model.BatchQueueItem
 import com.xrtm8.atharmotion.ui.StudioStrings
 import com.xrtm8.atharmotion.ui.theme.LocalAmoledWhite
+import com.xrtm8.atharmotion.ui.theme.LocalStudioPalette
 import com.xrtm8.atharmotion.ui.theme.StudioColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -187,23 +188,21 @@ fun ChoiceChip(
     enabled: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
+    val palette = LocalStudioPalette.current
     val bg = when {
-        !enabled -> if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioBackground
-        selected -> StudioColors.BurgundyMuted
-        else -> if (isAmoledWhite) StudioColors.WhiteSurfaceElevated else StudioColors.StudioSurfaceElevated
+        !enabled -> palette.recessed
+        selected -> palette.accentSoft
+        else -> palette.elevated
     }
     val borderColor = when {
-        !enabled -> if (isAmoledWhite) StudioColors.WhiteBorderSubtle else StudioColors.StudioBorder
-        selected -> accentFill
-        else -> if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
+        !enabled -> palette.border.copy(alpha = 0.4f)
+        selected -> palette.accentFill
+        else -> palette.border.copy(alpha = 0.55f)
     }
     val textColor = when {
-        !enabled -> if (isAmoledWhite) StudioColors.DarkTextSubtle else StudioColors.SubtleGray
-        selected -> if (isAmoledWhite) accentText else StudioColors.PureWhite
-        else -> if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
+        !enabled -> palette.textMuted.copy(alpha = 0.6f)
+        selected -> if (palette.isLight) palette.accentInk else palette.textPrimary
+        else -> palette.textSecondary
     }
     Box(
         modifier = modifier
@@ -214,7 +213,7 @@ fun ChoiceChip(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -244,13 +243,14 @@ fun BatchQueueBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val isAmoledWhite = LocalAmoledWhite.current
-    val sheetBg = if (isAmoledWhite) StudioColors.WhiteSurface else StudioColors.StudioSurface
-    val itemBg = if (isAmoledWhite) StudioColors.WhiteSurfaceElevated else StudioColors.StudioSurfaceElevated
-    val primaryText = if (isAmoledWhite) StudioColors.DarkText else StudioColors.PureWhite
-    val secondaryText = if (isAmoledWhite) StudioColors.DarkTextMuted else StudioColors.MutedWhite
-    val borderColor = if (isAmoledWhite) StudioColors.WhiteBorder else StudioColors.StudioBorder
-    val accentFill = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyAccent
-    val accentText = if (isAmoledWhite) StudioColors.BurgundyDeep else StudioColors.BurgundyTextDark
+    val palette = LocalStudioPalette.current
+    val sheetBg = palette.surface
+    val itemBg = palette.elevated
+    val primaryText = palette.textPrimary
+    val secondaryText = palette.textSecondary
+    val borderColor = palette.border
+    val accentFill = palette.accentFill
+    val accentText = palette.accentInk
 
     val hasFailedOrCancelled = items.any {
         it.status == BatchItemStatus.FAILED || it.status == BatchItemStatus.CANCELLED
@@ -344,8 +344,8 @@ fun BatchQueueBottomSheet(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(StudioColors.BurgundyMuted)
-                            .border(0.5.dp, borderColor, RoundedCornerShape(8.dp))
+                            .background(palette.accentSoft)
+                            .border(0.5.dp, palette.accentFill.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                             .clickable(enabled = !isBatchRunning, onClick = onAddVideos)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
@@ -420,8 +420,8 @@ fun BatchQueueBottomSheet(
                                 modifier = Modifier
                                     .padding(end = 4.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(StudioColors.BurgundyMuted)
-                                    .border(0.5.dp, borderColor, RoundedCornerShape(8.dp))
+                                    .background(palette.accentSoft)
+                                    .border(0.5.dp, palette.accentFill.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                                     .clickable { onCycleItemFormat(item.id) }
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {

@@ -39,15 +39,15 @@ object StudioColors {
     val DarkTextMuted = Color(0xFF5C5F6B)
     val DarkTextSubtle = Color(0xFF787B87)
 
-    // High-Contrast Monochrome Primary + Reserved Crimson Status
-    val BurgundyAccent = Color(0xFFFFFFFF)
-    val BurgundyTextDark = Color(0xFFF5F5F5)
-    val BurgundyDeep = Color(0xFF111113)
+    // High-Contrast Studio Crimson Accent + Clean Monochrome Surfaces
+    val BurgundyAccent = Color(0xFFE02447)
+    val BurgundyTextDark = Color(0xFFFF6B85)
+    val BurgundyDeep = Color(0xFFBE123C)
     val BurgundyWarm = Color(0xFFE02447)
-    val BurgundyMuted = Color(0xFF1C1C20)
-    val BurgundyMutedLight = Color(0x14111113)
-    val BurgundyBorderActive = Color(0x4DFFFFFF)
-    val BurgundyBorderActiveLight = Color(0x4D111113)
+    val BurgundyMuted = Color(0x28E02447)
+    val BurgundyMutedLight = Color(0x16BE123C)
+    val BurgundyBorderActive = Color(0x80E02447)
+    val BurgundyBorderActiveLight = Color(0x80BE123C)
     val BurgundyGlow = Color(0xFF121214)
 
     // Crisp 1dp Hairline Borders & Glass
@@ -103,7 +103,7 @@ private val DarkPalette = StudioPalette(
     accentFill = StudioColors.BurgundyAccent,
     accentInk = StudioColors.BurgundyTextDark,
     accentSoft = StudioColors.BurgundyMuted,
-    onAccent = StudioColors.AmoledBlack,
+    onAccent = StudioColors.PureWhite,
     border = StudioColors.StudioBorder,
     borderActive = StudioColors.BurgundyBorderActive,
     glass = StudioColors.GlassBackground,
