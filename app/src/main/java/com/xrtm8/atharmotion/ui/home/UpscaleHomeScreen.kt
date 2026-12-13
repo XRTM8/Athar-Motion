@@ -282,44 +282,26 @@ fun UpscaleHomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(palette.surface)
-                        .border(0.75.dp, palette.border, RoundedCornerShape(18.dp))
+                        .border(1.dp, palette.border, RoundedCornerShape(20.dp))
                         .padding(18.dp),
                 ) {
                     Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(palette.accentFill),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    tint = palette.onAccent,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = strings.heroTitle,
-                                    color = palette.textPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = strings.heroSubtitle,
-                                    color = palette.textMuted,
-                                    fontSize = 11.sp,
-                                    maxLines = 2,
-                                )
-                            }
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = strings.heroTitle,
+                                color = palette.textPrimary,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = strings.heroSubtitle,
+                                color = palette.textMuted,
+                                fontSize = 11.5.sp,
+                                maxLines = 2,
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -395,6 +377,7 @@ fun UpscaleHomeScreen(
                         ) {
                             Text(
                                 text = strings.chooseVideo,
+                                color = palette.onAccent,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -402,6 +385,7 @@ fun UpscaleHomeScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
+                                tint = palette.onAccent,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -412,7 +396,8 @@ fun UpscaleHomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(palette.elevated)
+                                .background(palette.surface)
+                                .border(1.dp, palette.border, RoundedCornerShape(12.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onPickImage()
