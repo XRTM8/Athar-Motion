@@ -13,8 +13,8 @@ android {
         applicationId = "com.xrtm8.upscale"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2009001
-        versionName = "2.9.1"
+        versionCode = 2009002
+        versionName = "2.9.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

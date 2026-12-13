@@ -130,13 +130,13 @@ internal fun OutputDrawerContent(
                 Icon(
                     Icons.Rounded.Flip,
                     contentDescription = strings.flipHorizontalLabel,
-                    tint = if (options.flipHorizontal) com.xrtm8.atharmotion.ui.theme.StudioColors.PureWhite else palette.accentInk,
+                    tint = if (options.flipHorizontal) palette.onAccent else palette.accentInk,
                     modifier = Modifier.size(14.dp),
                 )
                 Text(
                     text = strings.flipHorizontalLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (options.flipHorizontal) com.xrtm8.atharmotion.ui.theme.StudioColors.PureWhite else palette.accentInk,
+                    color = if (options.flipHorizontal) palette.onAccent else palette.accentInk,
                     fontWeight = FontWeight.Bold,
                 )
             }

@@ -216,11 +216,11 @@ fun UpscaleHomeScreen(
                 ) {
                     Column {
                         Text(
-                            text = if (strings.isArabic) "أثر موشن" else "ATHAR MOTION",
+                            text = "UPSCALE",
                             color = palette.textPrimary,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = if (strings.isArabic) 0.sp else 1.2.sp,
+                            letterSpacing = 1.2.sp,
                         )
                         Text(
                             text = strings.studioTitle,
@@ -301,7 +301,7 @@ fun UpscaleHomeScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = null,
-                                    tint = StudioColors.PureWhite,
+                                    tint = palette.onAccent,
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
@@ -347,7 +347,7 @@ fun UpscaleHomeScreen(
                                 val selected = normalizedFormat == fmt
                                 val label = when (fmt) {
                                     PostFormat.ORIGINAL -> strings.originalFormat
-                                    PostFormat.REEL -> if (strings.isArabic) "ستوري 9:16" else "9:16"
+                                    PostFormat.REEL -> if (strings.isArabic) "ريل 9:16" else "9:16"
                                     PostFormat.FEED -> if (strings.isArabic) "بورتريه 4:5" else "4:5"
                                     PostFormat.LANDSCAPE -> if (strings.isArabic) "عرضي 16:9" else "16:9"
                                     PostFormat.STORY -> strings.story
@@ -366,7 +366,7 @@ fun UpscaleHomeScreen(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (selected) StudioColors.PureWhite else palette.textPrimary,
+                                        color = if (selected) palette.onAccent else palette.textPrimary,
                                         fontSize = 10.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
@@ -386,7 +386,7 @@ fun UpscaleHomeScreen(
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.accentFill,
-                                contentColor = StudioColors.PureWhite,
+                                contentColor = palette.onAccent,
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier

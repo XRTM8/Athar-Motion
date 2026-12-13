@@ -188,11 +188,12 @@ fun ExportStatusStrip(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(strings.openInGallery, style = MaterialTheme.typography.labelSmall)
                         }
+                        val onAccent = com.xrtm8.atharmotion.ui.theme.LocalStudioPalette.current.onAccent
                         Button(
                             onClick = onShare,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accentFill,
-                                contentColor = StudioColors.PureWhite,
+                                contentColor = onAccent,
                             ),
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -200,7 +201,7 @@ fun ExportStatusStrip(
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(strings.shareVideo, style = MaterialTheme.typography.labelSmall, color = StudioColors.PureWhite, fontWeight = FontWeight.Bold)
+                            Text(strings.shareVideo, style = MaterialTheme.typography.labelSmall, color = onAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -313,7 +314,7 @@ fun UpdateNoticeStrip(
                             Text(
                                 text = strings.updateNow,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = StudioColors.PureWhite,
+                                color = com.xrtm8.atharmotion.ui.theme.LocalStudioPalette.current.onAccent,
                                 fontWeight = FontWeight.Bold,
                             )
                         }

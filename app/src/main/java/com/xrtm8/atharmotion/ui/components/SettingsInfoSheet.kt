@@ -337,7 +337,7 @@ fun SettingsInfoSheet(
                     onClick = onShareApp,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.accentFill,
-                        contentColor = StudioColors.PureWhite,
+                        contentColor = palette.onAccent,
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier

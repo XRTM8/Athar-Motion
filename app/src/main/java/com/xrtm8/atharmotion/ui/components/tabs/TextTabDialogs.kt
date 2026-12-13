@@ -200,7 +200,7 @@ internal fun FontBrowserDialog(
                                         Icon(
                                             imageVector = if (isFav) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                                             contentDescription = null,
-                                            tint = if (isFav) Color(0xFFF5C542) else if (selected) StudioColors.PureWhite else palette.textMuted,
+                                            tint = if (isFav) Color(0xFFF5C542) else if (selected) palette.onAccent else palette.textMuted,
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }
@@ -211,13 +211,13 @@ internal fun FontBrowserDialog(
                                         Text(
                                             text = if (strings.isArabic) "أثر يبقى" else "Athar",
                                             fontFamily = fontFamily,
-                                            color = if (selected) StudioColors.PureWhite else palette.textPrimary,
+                                            color = if (selected) palette.onAccent else palette.textPrimary,
                                             fontSize = 16.sp,
                                             maxLines = 1,
                                         )
                                         Text(
                                             text = if (strings.isArabic) font.displayNameAr else font.displayName,
-                                            color = if (selected) StudioColors.PureWhite.copy(alpha = 0.85f) else palette.textMuted,
+                                            color = if (selected) palette.onAccent.copy(alpha = 0.78f) else palette.textMuted,
                                             fontSize = 10.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,

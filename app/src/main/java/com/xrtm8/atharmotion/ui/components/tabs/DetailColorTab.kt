@@ -119,7 +119,7 @@ internal fun DetailAndColorDrawerContent(
             Switch(
                 checked = options.antiBanding,
                 onCheckedChange = { checked -> onUpdateOptions { it.copy(antiBanding = checked) } },
-                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+                colors = SwitchDefaults.colors(checkedThumbColor = palette.onAccent, checkedTrackColor = palette.accentFill),
             )
         }
     }

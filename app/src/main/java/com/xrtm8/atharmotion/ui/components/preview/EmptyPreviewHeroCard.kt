@@ -97,6 +97,7 @@ internal fun EmptyPreviewHeroCard(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                val onAccent = com.xrtm8.atharmotion.ui.theme.LocalStudioPalette.current.onAccent
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -107,7 +108,7 @@ internal fun EmptyPreviewHeroCard(
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
-                        tint = StudioColors.PureWhite,
+                        tint = onAccent,
                         modifier = Modifier.size(25.dp),
                     )
                 }
@@ -165,7 +166,7 @@ internal fun EmptyPreviewHeroCard(
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) StudioColors.PureWhite else primaryText,
+                                color = if (selected) onAccent else primaryText,
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             )
@@ -181,7 +182,7 @@ internal fun EmptyPreviewHeroCard(
                     enabled = !isLocked,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentFill,
-                        contentColor = StudioColors.PureWhite,
+                        contentColor = onAccent,
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -197,7 +198,7 @@ internal fun EmptyPreviewHeroCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = StudioColors.PureWhite,
+                        tint = onAccent,
                         modifier = Modifier.size(16.dp),
                     )
                 }

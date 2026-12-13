@@ -189,7 +189,7 @@ internal fun AudioAndTrimDrawerContent(
             Switch(
                 checked = options.audioNormalize,
                 onCheckedChange = { checked -> onUpdateOptions { it.copy(audioNormalize = checked) } },
-                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+                colors = SwitchDefaults.colors(checkedThumbColor = palette.onAccent, checkedTrackColor = palette.accentFill),
             )
         }
     }

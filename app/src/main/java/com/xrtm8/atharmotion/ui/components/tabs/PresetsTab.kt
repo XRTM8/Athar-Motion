@@ -116,7 +116,7 @@ internal fun PresetsDrawerContent(
                         showSaveRow = false
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accentFill),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.accentFill, contentColor = palette.onAccent),
                 shape = RoundedCornerShape(10.dp),
             ) {
                 Text(strings.save, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -172,7 +172,7 @@ internal fun PresetsDrawerContent(
                     text = strings.presetLabel(preset),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected && !palette.isLight) StudioColors.PureWhite else palette.textPrimary,
+                    color = palette.textPrimary,
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -204,7 +204,7 @@ internal fun PresetsDrawerContent(
                     Text(
                         text = custom.name,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (active && !palette.isLight) StudioColors.PureWhite else palette.textPrimary,
+                        color = palette.textPrimary,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     )
                     IconButton(onClick = { onDeleteCustomPreset(custom.id) }, modifier = Modifier.size(24.dp)) {
@@ -244,7 +244,7 @@ internal fun PresetsDrawerContent(
             Switch(
                 checked = options.atharOverlayEnabled,
                 onCheckedChange = { checked -> onUpdateOptions { it.copy(atharOverlayEnabled = checked) } },
-                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+                colors = SwitchDefaults.colors(checkedThumbColor = palette.onAccent, checkedTrackColor = palette.accentFill),
             )
             IconButton(onClick = onDetachAtharOverlay, modifier = Modifier.size(28.dp)) {
                 Icon(Icons.Rounded.Close, contentDescription = "Detach .athar", tint = palette.textSecondary, modifier = Modifier.size(16.dp))

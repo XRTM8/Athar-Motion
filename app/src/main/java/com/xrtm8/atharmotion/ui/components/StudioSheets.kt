@@ -164,7 +164,7 @@ fun RecentExportsBottomSheet(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentFill,
-                    contentColor = StudioColors.PureWhite,
+                    contentColor = com.xrtm8.atharmotion.ui.theme.LocalStudioPalette.current.onAccent,
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -456,7 +456,7 @@ fun BatchQueueBottomSheet(
                     enabled = !isBatchRunning,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentFill,
-                        contentColor = StudioColors.PureWhite,
+                        contentColor = com.xrtm8.atharmotion.ui.theme.LocalStudioPalette.current.onAccent,
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier

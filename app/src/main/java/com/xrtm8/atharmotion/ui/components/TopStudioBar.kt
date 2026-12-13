@@ -102,11 +102,11 @@ fun TopStudioBar(
                 }
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (strings.isArabic) "أثر موشن" else "ATHAR MOTION",
+                    text = "UPSCALE",
                     color = palette.textPrimary,
-                    fontSize = if (strings.isArabic) 14.sp else 12.5.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = if (strings.isArabic) 0.sp else 0.5.sp,
+                    letterSpacing = 0.8.sp,
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -243,12 +243,12 @@ fun TopStudioBar(
                         Icon(
                             imageVector = Icons.Rounded.ArrowUpward,
                             contentDescription = null,
-                            tint = if (hasVideo && !isLocked) StudioColors.PureWhite else palette.textMuted,
+                            tint = if (hasVideo && !isLocked) palette.onAccent else palette.textMuted,
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
                             text = if (strings.isArabic) "تصدير" else "Export",
-                            color = if (hasVideo && !isLocked) StudioColors.PureWhite else palette.textMuted,
+                            color = if (hasVideo && !isLocked) palette.onAccent else palette.textMuted,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,

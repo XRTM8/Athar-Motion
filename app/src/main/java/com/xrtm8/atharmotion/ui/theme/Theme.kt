@@ -32,8 +32,8 @@ object StudioColors {
 
     // Typography Hierarchy
     val PureWhite = Color(0xFFF5F5F5)
-    val MutedWhite = Color(0xFF8E8E93)
-    val SubtleGray = Color(0xFF636366)
+    val MutedWhite = Color(0xFF9E9EA6)
+    val SubtleGray = Color(0xFF7C7C82)
 
     val DarkText = Color(0xFF111113)
     val DarkTextMuted = Color(0xFF5C5F6B)

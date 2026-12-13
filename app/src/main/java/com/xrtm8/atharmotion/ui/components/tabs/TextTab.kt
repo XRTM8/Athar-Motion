@@ -125,11 +125,11 @@ internal fun TextLayersDrawerContent(
                     }
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, tint = StudioColors.PureWhite, modifier = Modifier.size(14.dp))
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
                 Text(
                     text = if (strings.isArabic) "إضافة نص" else "Add Text",
                     style = MaterialTheme.typography.labelSmall,
-                    color = StudioColors.PureWhite,
+                    color = palette.onAccent,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -158,7 +158,7 @@ internal fun TextLayersDrawerContent(
             Switch(
                 checked = options.atharOverlayEnabled,
                 onCheckedChange = { checked -> onUpdateOptions { it.copy(atharOverlayEnabled = checked) } },
-                colors = SwitchDefaults.colors(checkedThumbColor = StudioColors.PureWhite, checkedTrackColor = palette.accentFill),
+                colors = SwitchDefaults.colors(checkedThumbColor = palette.onAccent, checkedTrackColor = palette.accentFill),
             )
             IconButton(onClick = onDetachAtharOverlay, modifier = Modifier.size(28.dp)) {
                 Icon(Icons.Rounded.Close, contentDescription = strings.close, tint = palette.danger, modifier = Modifier.size(16.dp))
@@ -339,14 +339,14 @@ internal fun TextLayersDrawerContent(
                 Text(
                     text = if (strings.isArabic) "أثر يبقى" else "Athar",
                     fontFamily = fontFamily,
-                    color = if (selected) StudioColors.PureWhite else palette.textPrimary,
+                    color = if (selected) palette.onAccent else palette.textPrimary,
                     fontSize = 15.sp,
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (strings.isArabic) font.displayNameAr else font.displayName,
-                    color = if (selected) StudioColors.PureWhite.copy(alpha = 0.88f) else palette.textMuted,
+                    color = if (selected) palette.onAccent.copy(alpha = 0.78f) else palette.textMuted,
                     fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
