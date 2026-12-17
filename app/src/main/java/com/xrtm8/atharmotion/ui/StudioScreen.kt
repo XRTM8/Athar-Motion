@@ -301,20 +301,42 @@ fun StudioScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f),
                                     ) {
+                                        val isUpscaling = meta != null && (outW * outH) > (meta.displayWidth * meta.displayHeight)
+                                        val srcShort = meta?.let { minOf(it.displayWidth, it.displayHeight) } ?: 0
+                                        val outShort = minOf(outW, outH)
+                                        val pipelineTxt = if (meta != null && srcShort > 0) {
+                                            "${srcShort}p → ${outShort}p"
+                                        } else {
+                                            "$outW×$outH"
+                                        }
                                         Text(
-                                            text = "\u2066$fmtTxt · $outW×$outH\u2069",
+                                            text = "\u2066$fmtTxt · $pipelineTxt · ${state.options.platform.label}\u2069",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.textPrimary,
                                             fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
-                                        val fpsVal = state.options.targetFps.fps ?: meta?.frameRate?.toInt() ?: 30
-                                        Text(
-                                            text = "\u2066${fpsVal}fps\u2069",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.textMuted,
-                                        )
+                                        val engineBadge = when {
+                                            isUpscaling -> if (strings.isArabic) "ترقية GPU" else "GPU Upscale"
+                                            state.options.detailStrength > 0.1f -> "CAS"
+                                            else -> null
+                                        }
+                                        if (engineBadge != null) {
+                                            Text(
+                                                text = engineBadge,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.accentInk,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(palette.accentSoft)
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
                                     }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,

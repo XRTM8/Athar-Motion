@@ -243,10 +243,10 @@ data class StudioStrings(
 fun stringsFor(language: AppLanguage): StudioStrings = if (language == AppLanguage.AR) {
     StudioStrings(
         studioTitle = "استوديو الفيديو المحلي",
-        heroTitle = "مشروع فيديو جديد",
-        heroSubtitle = "ترقية بالـ GPU، إزالة التكتل والضوضاء، وضبط السوشيال ميديا محلياً بأعلى نقاء",
+        heroTitle = "مختبر ترقية الفيديو",
+        heroSubtitle = "أزل التكتل والضوضاء، ارفع حدة التفاصيل، وجهّز الفيديو بأقصى جودة آمنة للمنصات.",
         noVideoLoaded = "لا يوجد فيديو",
-        chooseVideo = "اختيار فيديو",
+        chooseVideo = "اختيار فيديو للترقية",
         importVideo = "استيراد فيديو",
         replaceVideo = "تغيير",
         enhanceAndExport = "تحسين وتصدير",
@@ -427,10 +427,10 @@ fun stringsFor(language: AppLanguage): StudioStrings = if (language == AppLangua
 } else {
     StudioStrings(
         studioTitle = "Local Video Studio",
-        heroTitle = "New Video Project",
-        heroSubtitle = "16-tap GPU Bicubic upscaling, artifact cleanup, and social mastering — 100% local",
+        heroTitle = "Video Polish & Upscale Lab",
+        heroSubtitle = "Remove compression artifacts, sharpen detail, and export platform-safe quality locally.",
         noVideoLoaded = "No video loaded",
-        chooseVideo = "Choose video",
+        chooseVideo = "Choose Video to Upscale",
         importVideo = "Import video",
         replaceVideo = "Change",
         enhanceAndExport = "Enhance & export",

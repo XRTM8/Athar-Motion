@@ -233,6 +233,33 @@ internal fun PresetsDrawerContent(
         }
     }
 
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.canvas)
+            .border(0.5.dp, palette.border.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val casPct = (options.detailStrength * 100f).toInt()
+        val deblockPct = (options.deblockStrength * 100f).toInt()
+        val denoisePct = (options.denoiseStrength * 100f).toInt()
+        val clarityPct = (options.clarityStrength * 100f).toInt()
+        Text(
+            text = if (strings.isArabic) {
+                "CAS $casPct% · تكتل $deblockPct% · ضوضاء $denoisePct% · وضوح $clarityPct%"
+            } else {
+                "CAS $casPct% · Deblock $deblockPct% · Denoise $denoisePct% · Clarity $clarityPct%"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
     if (options.atharOverlayPath != null) {
         Row(
             modifier = Modifier

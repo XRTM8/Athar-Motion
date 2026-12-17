@@ -93,10 +93,10 @@ fun StudioConsoleDrawer(
 ) {
     val palette = LocalStudioPalette.current
     val tabTitle = when (selectedTab) {
-        0 -> if (strings.isArabic) "المظهر والألوان" else "Look & Color"
+        0 -> if (strings.isArabic) "الترقية والمظهر" else "Upscale & Look"
         1 -> strings.tabTextShort
         2 -> strings.tabTrim
-        else -> strings.tabOutputShort
+        else -> if (strings.isArabic) "المنصة والإخراج" else "Platform & Output"
     }
 
     Column(
@@ -200,13 +200,13 @@ fun StudioConsoleDrawer(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 ChoiceChip(
-                                    label = if (strings.isArabic) "الأوضاع" else "Presets",
+                                    label = if (strings.isArabic) "الأوضاع الذكية" else "Smart Modes",
                                     selected = appearanceSubTab == 0,
                                     onClick = { appearanceSubTab = 0 },
                                     modifier = Modifier.weight(1f),
                                 )
                                 ChoiceChip(
-                                    label = if (strings.isArabic) "الألوان والتفاصيل" else "Color & Detail",
+                                    label = if (strings.isArabic) "الترقية والألوان" else "Upscale & Color",
                                     selected = appearanceSubTab == 1,
                                     onClick = { appearanceSubTab = 1 },
                                     modifier = Modifier.weight(1f),
